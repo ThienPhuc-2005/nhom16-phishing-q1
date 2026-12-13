@@ -1,6 +1,6 @@
 {
   "task_id": "X03_C5_30pairs",
-  "generated_utc": "2026-12-13T14:43:47Z",
+  "generated_utc": "2026-12-13T15:02:29Z",
   "raters": {
     "rater1": {
       "n_rated": 30,
@@ -38,6 +38,74 @@
           "both_Y": 9
         }
       }
+    },
+    "rater2": {
+      "n_rated": 30,
+      "orig_valid_Y": 20,
+      "orig_valid_rate": 0.6666666666666666,
+      "orig_valid_wilson95": [
+        0.4878005164454384,
+        0.8076950191632386
+      ],
+      "adv_preserves_Y": 21,
+      "adv_preserves_rate": 0.7,
+      "adv_preserves_wilson95": [
+        0.5212421254128504,
+        0.8333525173175619
+      ],
+      "both_Y": 17,
+      "both_Y_rate": 0.5666666666666667,
+      "by_condition": {
+        "atk1_entropy": {
+          "n": 10,
+          "orig_valid_Y": 6,
+          "adv_preserves_Y": 9,
+          "both_Y": 6
+        },
+        "atk2_ood": {
+          "n": 10,
+          "orig_valid_Y": 8,
+          "adv_preserves_Y": 6,
+          "both_Y": 6
+        },
+        "atk3_dual_robust": {
+          "n": 10,
+          "orig_valid_Y": 6,
+          "adv_preserves_Y": 6,
+          "both_Y": 5
+        }
+      }
     }
+  },
+  "inter_rater_r1_vs_r2": {
+    "n_common": 30,
+    "q1_orig_valid": {
+      "n": 30,
+      "raw_agreement": 0.7333333333333333,
+      "expected_agreement": 0.5966666666666667,
+      "kappa": 0.33884297520661144
+    },
+    "q2_adv_preserves": {
+      "n": 30,
+      "raw_agreement": 0.6333333333333333,
+      "expected_agreement": 0.5966666666666666,
+      "kappa": 0.09090909090909106
+    },
+    "disagreement_pair_ids": [
+      "PAIR_02",
+      "PAIR_03",
+      "PAIR_04",
+      "PAIR_09",
+      "PAIR_10",
+      "PAIR_14",
+      "PAIR_16",
+      "PAIR_18",
+      "PAIR_19",
+      "PAIR_20",
+      "PAIR_22",
+      "PAIR_27",
+      "PAIR_28",
+      "PAIR_29"
+    ]
   }
 }
