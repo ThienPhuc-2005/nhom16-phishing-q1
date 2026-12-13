@@ -1,0 +1,163 @@
+{
+  "schema_version": "round4d_phase1_results_v1",
+  "gpu_name": "NVIDIA A100-SXM4-40GB",
+  "vram_gb": 42.41,
+  "max_cu_budget": 5.5,
+  "cu_per_hr_rate_assumed": 9.59,
+  "steps_executed": [
+    "1A_resumed_verified",
+    "1B_resumed_verified",
+    "1C_a1_c5_3attacks_on_a100",
+    "1D_b1_c5_e2e",
+    "1E_b2_gemma4_12b_it"
+  ],
+  "step_1c_a1_bench_emails_per_sec": 151.7,
+  "step_1c_clean_pool": {
+    "n_clean_c1_detected_rows": 3356,
+    "n_clean_c1_detected_clusters": 1162,
+    "n_sampled_clusters": 300,
+    "n_clean_cascade_detected_among_300": 300
+  },
+  "step_1d_c5_e2e": {
+    "atk1_entropy": {
+      "description": "Target C1 + Entropy (tau_ent15_dev)",
+      "n_clusters": 300,
+      "n_no_valid_mut": 90,
+      "n_open": 46,
+      "n_fallback": 0,
+      "FN_1_at_tau_sys": 41,
+      "FN_closed": 40,
+      "recall_ceiling_from_closed": 0.86667,
+      "FN_open": 1,
+      "TP_open": 45,
+      "N_0_to_1_rescues": 1,
+      "N_1_to_0_flips_bad": 0,
+      "FN_C_final": 40,
+      "cascade_recall_on_300_c1_detected": 0.86667,
+      "stage1_only_recall_at_tau_c1": 0.86333,
+      "n_clean_cascade_detected": 300,
+      "true_cascade_flip_asr": 0.13333,
+      "adv_c3_exact_grounding_rate": 0.94231,
+      "adv_c3_spans_exact": 98,
+      "adv_c3_spans_total": 104
+    },
+    "atk2_ood": {
+      "description": "Target C1 + OOD (tau_ood1_dev)",
+      "n_clusters": 300,
+      "n_no_valid_mut": 90,
+      "n_open": 5,
+      "n_fallback": 0,
+      "FN_1_at_tau_sys": 52,
+      "FN_closed": 49,
+      "recall_ceiling_from_closed": 0.83667,
+      "FN_open": 3,
+      "TP_open": 2,
+      "N_0_to_1_rescues": 3,
+      "N_1_to_0_flips_bad": 0,
+      "FN_C_final": 49,
+      "cascade_recall_on_300_c1_detected": 0.83667,
+      "stage1_only_recall_at_tau_c1": 0.82667,
+      "n_clean_cascade_detected": 300,
+      "true_cascade_flip_asr": 0.16333,
+      "adv_c3_exact_grounding_rate": 1.0,
+      "adv_c3_spans_exact": 10,
+      "adv_c3_spans_total": 10
+    },
+    "atk3_dual_robust": {
+      "description": "Target C1 + DualRobust (tau_ent15_dev U tau_ood2_dev)",
+      "n_clusters": 300,
+      "n_no_valid_mut": 90,
+      "n_open": 2,
+      "n_fallback": 0,
+      "FN_1_at_tau_sys": 31,
+      "FN_closed": 30,
+      "recall_ceiling_from_closed": 0.9,
+      "FN_open": 1,
+      "TP_open": 1,
+      "N_0_to_1_rescues": 1,
+      "N_1_to_0_flips_bad": 0,
+      "FN_C_final": 30,
+      "cascade_recall_on_300_c1_detected": 0.9,
+      "stage1_only_recall_at_tau_c1": 0.89667,
+      "n_clean_cascade_detected": 300,
+      "true_cascade_flip_asr": 0.1,
+      "adv_c3_exact_grounding_rate": 1.0,
+      "adv_c3_spans_exact": 3,
+      "adv_c3_spans_total": 3
+    }
+  },
+  "step_1e_b2_gemma4": {
+    "model_id": "google/gemma-4-12B-it",
+    "precision_actual": "nf4_4bit",
+    "platt_a": 0.007816792384993708,
+    "platt_b": 0.33875400257087923,
+    "convex_alpha": null,
+    "thr_cluster_cp95": {
+      "n": 1916,
+      "k": 11,
+      "thr": 0.08083929121494293,
+      "cp95_ub": 0.009485,
+      "n_ties_on_cal": 1
+    },
+    "thr_row_cp95": {
+      "n": 2972,
+      "k": 20,
+      "thr": 0.08083929121494293,
+      "cp95_ub": 0.009764,
+      "n_ties_on_cal": 1
+    },
+    "coverage": {
+      "dev": {
+        "n_open": 33,
+        "n_valid": 33,
+        "n_fallback": 0,
+        "n_missing": 0
+      },
+      "thr": {
+        "n_open": 17,
+        "n_valid": 16,
+        "n_fallback": 1,
+        "n_missing": 0
+      },
+      "test": {
+        "n_open": 163,
+        "n_valid": 161,
+        "n_fallback": 2,
+        "n_missing": 0
+      },
+      "unseen": {
+        "n_open": 254,
+        "n_valid": 254,
+        "n_fallback": 0,
+        "n_missing": 0
+      }
+    },
+    "test_at_tau_gemma_cluster_cp95": {
+      "FP": 185,
+      "FN": 49,
+      "macro_f1": 0.97931,
+      "strict_fp_le_151": false
+    },
+    "c3_exact_grounding": {
+      "n_valid_test_rows": 161,
+      "spans_exact": 370,
+      "spans_total": 374,
+      "span_exact_rate": 0.9893,
+      "zero_halluc_email_rate": 0.97516
+    },
+    "c3_deletion_control": {
+      "n_pairs": 100,
+      "n_valid_pairs": 100,
+      "mean_abs_dp_cited": 0.00551,
+      "mean_abs_dp_rand": 0.00186,
+      "flip_rate_cited": 0.0,
+      "flip_rate_rand": 0.0
+    }
+  },
+  "step_1f_b3_track_b": {
+    "skipped": true,
+    "reason": "ok_b3=False, token_exists=True, proj_CU=5.94"
+  },
+  "total_runtime_sec": 1416.2,
+  "est_cu_used": 4.658
+}

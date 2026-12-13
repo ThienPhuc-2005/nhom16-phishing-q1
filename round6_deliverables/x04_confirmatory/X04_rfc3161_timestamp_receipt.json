@@ -1,0 +1,12 @@
+{
+  "tsa_provider": "http://timestamp.digicert.com",
+  "tsq_file": "X04_confirmatory_protocol_lock.tsq",
+  "tsr_file": "X04_confirmatory_protocol_lock.tsr",
+  "tsr_sha256": "70500f101af91745e2c6e3533461ec8265e37d0fb54b9c1679c59d402ba9948d",
+  "lock_file_sha256": "2b0e9d2db56d5bc4657e1e9b0547886679f11af287257d5a3bd23489500f8fd3",
+  "tsa_time_stamp_line": "Time stamp: Dec 13 12:22:56 2026 GMT",
+  "openssl_crypto_verify_ok": true,
+  "openssl_verify_output": "Verification: OK\n\nUsing configuration from /usr/lib/ssl/openssl.cnf",
+  "openssl_reply_excerpt": "Status info:\nStatus: Granted.\nStatus description: unspecified\nFailure info: unspecified\n\nTST info:\nVersion: 1\nPolicy OID: 2.16.840.1.114412.7.1\nHash Algorithm: sha256\nMessage data:\n    0000 - 2b 0e 9d 2d b5 6d 5b c4-65 7e 1e 9b 05 47 88 66   +..-.m[.e~...G.f\n    0010 - 79 f1 1a f2 87 25 7d 5a-3b d2 34 89 50 0f 8f d3   y....%}Z;.4.P...\nSerial number: 0xE8BDA0CE820B04EEA3BCC3E83E2F5626\nTime stamp: Dec 13 12:22:56 2026 GMT\nAccuracy: unspecified\nOrdering: no\nNonce: unspecified\nTSA: unspecified\nExtensions:",
+  "verified_against_ca_bundle": "/etc/ssl/certs/ca-certificates.crt"
+}

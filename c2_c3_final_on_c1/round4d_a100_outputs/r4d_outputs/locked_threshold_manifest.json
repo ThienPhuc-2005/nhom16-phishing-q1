@@ -1,0 +1,46 @@
+{
+  "schema_version": "round4d_locked_threshold_manifest_v1",
+  "locked_system_config_sha256": "d525bc181404df3aa69ad9ef6ed4b6b5bedf287013c5daf36e58447691f769e6",
+  "decision_rule": "pred = 1 iff final_score > tau (float64); tau_closed = tau_sys",
+  "primary_rule_name": "Cluster-CP95 conservative threshold rule on val_c2_thr",
+  "qwen_cascade_cluster_cp95": {
+    "n": 1916,
+    "k": 11,
+    "thr": 0.08083929121494293,
+    "cp95_ub": 0.009485,
+    "n_ties_on_cal": 1
+  },
+  "qwen_cascade_row_cp95": {
+    "n": 2972,
+    "k": 20,
+    "thr": 0.08083929121494293,
+    "cp95_ub": 0.009764,
+    "n_ties_on_cal": 1
+  },
+  "stage1_c1_only_cluster_cp95": {
+    "n": 1916,
+    "k": 11,
+    "thr": 0.07240966707468033,
+    "cp95_ub": 0.009485,
+    "n_ties_on_cal": 1
+  },
+  "stage1_c1_only_row_cp95": {
+    "n": 2972,
+    "k": 20,
+    "thr": 0.05518413335084915,
+    "cp95_ub": 0.009764,
+    "n_ties_on_cal": 1
+  },
+  "val_c2_thr_winner_coverage": {
+    "n_open": 17,
+    "n_valid": 16,
+    "n_fallback": 1,
+    "n_missing": 0
+  },
+  "val_c2_thr_noncircular_check": {
+    "diff_closed": 0,
+    "diff_fallback": 0,
+    "n_closed": 3545,
+    "n_fallback": 1
+  }
+}

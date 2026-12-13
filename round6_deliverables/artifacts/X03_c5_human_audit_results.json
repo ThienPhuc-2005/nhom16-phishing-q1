@@ -1,0 +1,43 @@
+{
+  "task_id": "X03_C5_30pairs",
+  "generated_utc": "2026-12-13T14:43:47Z",
+  "raters": {
+    "rater1": {
+      "n_rated": 30,
+      "orig_valid_Y": 25,
+      "orig_valid_rate": 0.8333333333333334,
+      "orig_valid_wilson95": [
+        0.6643564949358397,
+        0.9266345762815146
+      ],
+      "adv_preserves_Y": 24,
+      "adv_preserves_rate": 0.8,
+      "adv_preserves_wilson95": [
+        0.6269430358685175,
+        0.9049489282271013
+      ],
+      "both_Y": 24,
+      "both_Y_rate": 0.8,
+      "by_condition": {
+        "atk1_entropy": {
+          "n": 10,
+          "orig_valid_Y": 7,
+          "adv_preserves_Y": 6,
+          "both_Y": 6
+        },
+        "atk2_ood": {
+          "n": 10,
+          "orig_valid_Y": 9,
+          "adv_preserves_Y": 9,
+          "both_Y": 9
+        },
+        "atk3_dual_robust": {
+          "n": 10,
+          "orig_valid_Y": 9,
+          "adv_preserves_Y": 9,
+          "both_Y": 9
+        }
+      }
+    }
+  }
+}

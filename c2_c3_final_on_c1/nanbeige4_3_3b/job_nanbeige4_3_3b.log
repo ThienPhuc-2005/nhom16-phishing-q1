@@ -1,0 +1,329 @@
+[C2C3-FINAL:nanbeige4_3_3b] GPU=Tesla T4 (15.6 GB) | MODEL=Nanbeige/Nanbeige4.3-3B | LOAD=fp16 | BS=8
+[DATA] val_c2_full=6,818 (gray5=205, to_run=285) | test_full=18,575 (12,614 clusters, gray5=526, to_run=625) | 6shot_disjoint=OK
+  [GATE 1%] thr_H=0.10699 -> val=  69 | test= 213 (1.15%)
+  [GATE 2%] thr_H=0.08270 -> val= 137 | test= 361 (1.94%)
+  [GATE 3%] thr_H=0.07629 -> val= 205 | test= 526 (2.83%)
+A new version of the following files was downloaded from https://huggingface.co/Nanbeige/Nanbeige4.3-3B:
+- configuration_nanbeige.py
+. Make sure to double-check they do not contain any added malicious code. To avoid downloading new versions of the code file, you can pin a revision.
+A new version of the following files was downloaded from https://huggingface.co/Nanbeige/Nanbeige4.3-3B:
+- modeling_nanbeige.py
+. Make sure to double-check they do not contain any added malicious code. To avoid downloading new versions of the code file, you can pin a revision.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1796927277.932746     674 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 AVX512F FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1796927280.937648     674 cudart_stub.cc:31] Could not find cuda drivers on your machine, GPU will not be used.
+Fetching 2 files:   0%|          | 0/2 [00:00<?, ?it/s]Fetching 2 files:  50%|█████     | 1/2 [00:22<00:22, 22.74s/it]Fetching 2 files: 100%|██████████| 2/2 [00:22<00:00, 11.37s/it]
+Loading checkpoint shards:   0%|          | 0/2 [00:00<?, ?it/s]Loading checkpoint shards:  50%|█████     | 1/2 [00:01<00:01,  1.57s/it]Loading checkpoint shards: 100%|██████████| 2/2 [00:02<00:00,  1.23s/it]Loading checkpoint shards: 100%|██████████| 2/2 [00:02<00:00,  1.28s/it]
+[NANBEIGE-FIX] num_loops=2, layers=22 -> 44 KV slots | last_tok_lm_head=ON | BS=4 | exact_token_parity_vs_nocache=True
+[LOAD] Nanbeige/Nanbeige4.3-3B (fp16) loaded in 46.4s | VRAM=8.41 GB | use_cache=True
+[LOGIT-TOKENS] ph=555('ph') non=8316('non') | q_ph=471('"') q_non=471('"')
+
+=== [SANITY PROBE] Testing 3 real emails (single vs batch parity) ===
+  [FREE-LOGIT-SANITY] step=46 gen_tok='non' top4=[('non', 49.25), ('ph', 35.56), ('commercial', 35.41), ('n', 33.88)]
+  [Sanity_BS1] 1/3 | avg=6070.0ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Sanity_BS1] 3/3 | avg=6217.6ms/email | json_ok=100.0% | logit_hit=100.0%
+  [FREE-LOGIT-SANITY] step=47 gen_tok='non' top4=[('non', 49.0), ('ph', 35.88), ('commercial', 35.19), ('n', 33.75)]
+  [Sanity_BS3] 3/3 | avg=4188.6ms/email | json_ok=100.0% | logit_hit=100.0%
+[SANITY RESULT] BS1 vs BS3 max_logit_drift=0.562 | verdict_agree=3/3 | raw0='{"analysis":"Legitimate professional conference invitation with neutral <URL>/<ENT> placeholders and no suspicious elements.","evidence_spans":["Clinical Trials and Innovation in A'
+
+=== [C2 STEP 1] Running Nanbeige/Nanbeige4.3-3B on 285 val_c2_tune emails (100% of Top-5% + 120 confident) ===
+  [Val_nanbeige4_3_3b] 4/285 | avg=3693.3ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Val_nanbeige4_3_3b] 20/285 | avg=4078.6ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Val_nanbeige4_3_3b] 36/285 | avg=4085.9ms/email | json_ok=97.2% | logit_hit=100.0%
+  [Val_nanbeige4_3_3b] 52/285 | avg=4091.4ms/email | json_ok=98.1% | logit_hit=100.0%
+  [Val_nanbeige4_3_3b] 68/285 | avg=4129.8ms/email | json_ok=98.5% | logit_hit=100.0%
+  [Val_nanbeige4_3_3b] 84/285 | avg=4187.2ms/email | json_ok=98.8% | logit_hit=100.0%
+  [Val_nanbeige4_3_3b] 100/285 | avg=4273.3ms/email | json_ok=99.0% | logit_hit=100.0%
+  [Val_nanbeige4_3_3b] 116/285 | avg=4398.8ms/email | json_ok=99.1% | logit_hit=100.0%
+  [Val_nanbeige4_3_3b] 132/285 | avg=4431.3ms/email | json_ok=99.2% | logit_hit=100.0%
+  [Val_nanbeige4_3_3b] 148/285 | avg=4462.9ms/email | json_ok=99.3% | logit_hit=100.0%
+  [Val_nanbeige4_3_3b] 164/285 | avg=4480.6ms/email | json_ok=99.4% | logit_hit=100.0%
+  [Val_nanbeige4_3_3b] 180/285 | avg=4545.5ms/email | json_ok=99.4% | logit_hit=100.0%
+  [Val_nanbeige4_3_3b] 196/285 | avg=4532.6ms/email | json_ok=99.5% | logit_hit=100.0%
+  [Val_nanbeige4_3_3b] 212/285 | avg=4544.5ms/email | json_ok=99.5% | logit_hit=100.0%
+  [Val_nanbeige4_3_3b] 228/285 | avg=4585.2ms/email | json_ok=99.6% | logit_hit=100.0%
+  [Val_nanbeige4_3_3b] 244/285 | avg=4608.6ms/email | json_ok=99.6% | logit_hit=100.0%
+  [Val_nanbeige4_3_3b] 260/285 | avg=4604.6ms/email | json_ok=99.6% | logit_hit=100.0%
+  [Val_nanbeige4_3_3b] 276/285 | avg=4618.5ms/email | json_ok=99.6% | logit_hit=100.0%
+  [Val_nanbeige4_3_3b] 285/285 | avg=4643.8ms/email | json_ok=99.6% | logit_hit=100.0%
+[C2 VAL] head=VERB | T_logit=22.365(NLL=0.6515) T_verb=4.805(NLL=0.6319) | alpha_gray5=0.828 | alpha_gray2=0.809 | stack_coef=[0.446, -0.754] | ValGray5 F1: S1=0.6233 | S2=0.4368 | Fus=0.6233 | Stack=0.5831
+
+=== [C2 STEP 2] Running Nanbeige/Nanbeige4.3-3B on 625 FULL-TEST emails (ALL Top-5%=526 + 100 rand) ===
+  [Test_nanbeige4_3_3b] 4/625 | avg=3496.4ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 20/625 | avg=3776.0ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 36/625 | avg=4122.0ms/email | json_ok=97.2% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 52/625 | avg=4096.2ms/email | json_ok=98.1% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 68/625 | avg=4114.2ms/email | json_ok=98.5% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 84/625 | avg=4104.1ms/email | json_ok=98.8% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 100/625 | avg=4087.3ms/email | json_ok=99.0% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 116/625 | avg=4105.3ms/email | json_ok=99.1% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 132/625 | avg=4180.3ms/email | json_ok=99.2% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 148/625 | avg=4210.3ms/email | json_ok=99.3% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 164/625 | avg=4242.5ms/email | json_ok=99.4% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 180/625 | avg=4290.4ms/email | json_ok=99.4% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 196/625 | avg=4292.3ms/email | json_ok=99.5% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 212/625 | avg=4339.4ms/email | json_ok=99.5% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 228/625 | avg=4383.3ms/email | json_ok=99.6% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 244/625 | avg=4394.3ms/email | json_ok=99.6% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 260/625 | avg=4446.7ms/email | json_ok=99.6% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 276/625 | avg=4480.9ms/email | json_ok=99.6% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 292/625 | avg=4480.0ms/email | json_ok=99.7% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 308/625 | avg=4490.9ms/email | json_ok=99.7% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 324/625 | avg=4530.9ms/email | json_ok=99.7% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 340/625 | avg=4566.0ms/email | json_ok=99.7% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 356/625 | avg=4569.8ms/email | json_ok=99.7% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 372/625 | avg=4571.7ms/email | json_ok=99.7% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 388/625 | avg=4575.0ms/email | json_ok=99.7% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 404/625 | avg=4581.3ms/email | json_ok=99.8% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 420/625 | avg=4577.9ms/email | json_ok=99.8% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 436/625 | avg=4626.8ms/email | json_ok=99.8% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 452/625 | avg=4627.9ms/email | json_ok=99.8% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 468/625 | avg=4626.0ms/email | json_ok=99.8% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 484/625 | avg=4624.7ms/email | json_ok=99.8% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 500/625 | avg=4625.9ms/email | json_ok=99.8% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 516/625 | avg=4643.9ms/email | json_ok=99.8% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 532/625 | avg=4674.9ms/email | json_ok=99.8% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 548/625 | avg=4703.3ms/email | json_ok=99.8% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 564/625 | avg=4701.3ms/email | json_ok=99.8% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 580/625 | avg=4715.9ms/email | json_ok=99.8% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 596/625 | avg=4730.1ms/email | json_ok=99.8% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 612/625 | avg=4748.0ms/email | json_ok=99.8% | logit_hit=100.0%
+  [Test_nanbeige4_3_3b] 625/625 | avg=4763.1ms/email | json_ok=99.8% | logit_hit=100.0%
+
+=== [C2 UNSEEN 8-LLM HAM AUDIT] Scoring 350 escalated emails out of 11,202 unseen 8-LLM ham ===
+  [Unseen8LLM_nanbeige4_3_3b] 4/350 | avg=4089.8ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 20/350 | avg=3661.5ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 36/350 | avg=3716.0ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 52/350 | avg=3718.6ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 68/350 | avg=3727.1ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 84/350 | avg=3745.7ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 100/350 | avg=3761.9ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 116/350 | avg=3796.3ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 132/350 | avg=3815.5ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 148/350 | avg=3831.3ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 164/350 | avg=3850.1ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 180/350 | avg=3862.1ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 196/350 | avg=3873.7ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 212/350 | avg=3904.1ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 228/350 | avg=3911.8ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 244/350 | avg=3932.2ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 260/350 | avg=3943.4ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 276/350 | avg=3975.4ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 292/350 | avg=4016.8ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 308/350 | avg=4059.0ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 324/350 | avg=4094.1ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 340/350 | avg=4134.8ms/email | json_ok=100.0% | logit_hit=100.0%
+  [Unseen8LLM_nanbeige4_3_3b] 350/350 | avg=4163.3ms/email | json_ok=100.0% | logit_hit=100.0%
+[UNSEEN 8-LLM RESCUE] {
+  "n_total": 11202,
+  "c1_only_fpr_05": 0.0211,
+  "c1_only_fp_count_05": 236,
+  "by_budget": {
+    "1pct": {
+      "escalated_n": 350,
+      "escalated_pct": 3.12,
+      "fusion_fpr_05": 0.0209,
+      "fusion_fp_count": 234,
+      "stack_fpr_05": 0.0185,
+      "stack_fp_count": 207,
+      "replace_fpr_05": 0.0213,
+      "replace_fp_count": 239
+    },
+    "2pct": {
+      "escalated_n": 350,
+      "escalated_pct": 3.12,
+      "fusion_fpr_05": 0.0209,
+      "fusion_fp_count": 234,
+      "stack_fpr_05": 0.0185,
+      "stack_fp_count": 207,
+      "replace_fpr_05": 0.0213,
+      "replace_fp_count": 239
+    },
+    "3pct": {
+      "escalated_n": 350,
+      "escalated_pct": 3.12,
+      "fusion_fpr_05": 0.0209,
+      "fusion_fp_count": 234,
+      "stack_fpr_05": 0.0185,
+      "stack_fp_count": 207,
+      "replace_fpr_05": 0.0213,
+      "replace_fp_count": 239
+    }
+  }
+}
+
+=== [C2 PARETO TABLE — FULL 18,575 TEST SET — Nanbeige/Nanbeige4.3-3B] ===
+                           policy  escalated_pct  avg_latency_ms  speedup_vs_s2_only  macro_f1  errors_total_05  rec_overall_at_fpr1  rec_urlless_at_fpr1  private_manual_macro_f1  bec_macro_f1
+              Stage1_Only_C1 (0%)           0.00           17.90              265.51    0.9812              211               0.9883               0.9831                   0.7566        0.9740
+  Cascade_LinFusion_1pct (a=0.81)           1.15           72.40               65.65    0.9813              210               0.9880               0.9831                   0.7566        0.9740
+          Cascade_LogitStack_1pct           1.15           72.40               65.65    0.9811              211               0.9848               0.9754                   0.7404        0.9740
+Cascade_ReplaceOnly_1pct (a=0.00)           1.15           72.40               65.65    0.9810              214               0.9836               0.9739                   0.7829        0.9682
+  Cascade_LinFusion_2pct (a=0.81)           1.94          110.27               43.10    0.9813              210               0.9886               0.9862                   0.7566        0.9740
+          Cascade_LogitStack_2pct           1.94          110.27               43.10    0.9811              211               0.9845               0.9754                   0.7404        0.9740
+Cascade_ReplaceOnly_2pct (a=0.00)           1.94          110.27               43.10    0.9785              244               0.9856               0.9785                   0.7935        0.9682
+  Cascade_LinFusion_3pct (a=0.83)           2.83          152.49               31.17    0.9813              210               0.9871               0.9846                   0.7566        0.9740
+          Cascade_LogitStack_3pct           2.83          152.49               31.17    0.9811              211               0.9845               0.9754                   0.7404        0.9740
+Cascade_ReplaceOnly_3pct (a=0.00)           2.83          152.49               31.17    0.9752              282               0.9760               0.9693                   0.7818        0.9653
+Stratum Audit (Top-5% Gray): {
+  "human_mixed": {
+    "n": 188,
+    "n_pos": 0,
+    "s1_acc": 0.8511,
+    "s2_acc": 0.6915,
+    "lin_fusion_acc": 0.8511,
+    "logit_stack_acc": 0.8989
+  },
+  "modern_bec_2llm": {
+    "n": 28,
+    "n_pos": 6,
+    "s1_acc": 0.8214,
+    "s2_acc": 0.7143,
+    "lin_fusion_acc": 0.8214,
+    "logit_stack_acc": 0.8214
+  },
+  "private_manual": {
+    "n": 86,
+    "n_pos": 41,
+    "s1_acc": 0.5349,
+    "s2_acc": 0.5814,
+    "lin_fusion_acc": 0.5349,
+    "logit_stack_acc": 0.5
+  },
+  "public_seeded": {
+    "n": 152,
+    "n_pos": 19,
+    "s1_acc": 0.8947,
+    "s2_acc": 0.6579,
+    "lin_fusion_acc": 0.8947,
+    "logit_stack_acc": 0.8816
+  },
+  "pure_phishing": {
+    "n": 24,
+    "n_pos": 24,
+    "s1_acc": 0.375,
+    "s2_acc": 0.75,
+    "lin_fusion_acc": 0.4167,
+    "logit_stack_acc": 0.125
+  },
+  "spam_mixed": {
+    "n": 48,
+    "n_pos": 0,
+    "s1_acc": 0.875,
+    "s2_acc": 0.5625,
+    "lin_fusion_acc": 0.875,
+    "logit_stack_acc": 0.9167
+  }
+}
+Bootstrap CIs (Stack2 / Fusion3 / Replace2): {
+  "stack_2": {
+    "delta_macro_f1_mean": -0.0001,
+    "delta_macro_f1_ci95": [
+      -0.0011,
+      0.0009
+    ],
+    "p_macro_f1_le_zero": 0.523,
+    "delta_rec_at_fpr1_mean": -0.0038,
+    "delta_rec_at_fpr1_ci95": [
+      -0.0071,
+      -0.0012
+    ],
+    "p_rec_fpr1_le_zero": 1.0,
+    "delta_private_manual_f1_mean": -0.0167,
+    "delta_private_manual_f1_ci95": [
+      -0.046,
+      0.0089
+    ],
+    "p_private_manual_f1_le_zero": 0.888
+  },
+  "fusion_3": {
+    "delta_macro_f1_mean": 0.0001,
+    "delta_macro_f1_ci95": [
+      0.0,
+      0.0003
+    ],
+    "p_macro_f1_le_zero": 0.354,
+    "delta_rec_at_fpr1_mean": -0.0012,
+    "delta_rec_at_fpr1_ci95": [
+      -0.0034,
+      0.0012
+    ],
+    "p_rec_fpr1_le_zero": 0.879,
+    "delta_private_manual_f1_mean": 0.0,
+    "delta_private_manual_f1_ci95": [
+      0.0,
+      0.0
+    ],
+    "p_private_manual_f1_le_zero": 1.0
+  },
+  "replace_2": {
+    "delta_macro_f1_mean": -0.0028,
+    "delta_macro_f1_ci95": [
+      -0.0063,
+      0.0004
+    ],
+    "p_macro_f1_le_zero": 0.963,
+    "delta_rec_at_fpr1_mean": -0.0028,
+    "delta_rec_at_fpr1_ci95": [
+      -0.0065,
+      0.0008
+    ],
+    "p_rec_fpr1_le_zero": 0.947,
+    "delta_private_manual_f1_mean": 0.0364,
+    "delta_private_manual_f1_ci95": [
+      -0.0193,
+      0.107
+    ],
+    "p_private_manual_f1_le_zero": 0.117
+  }
+}
+
+=== [C3 TIER-2] Grounding (n=625): Exact=97.78% | Running Counterfactual on n=150 (150 clusters) ===
+  [CF_Cited_nanbeige4_3_3b] 4/150 | avg=3824.3ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Cited_nanbeige4_3_3b] 20/150 | avg=3948.7ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Cited_nanbeige4_3_3b] 36/150 | avg=4011.8ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Cited_nanbeige4_3_3b] 52/150 | avg=4283.0ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Cited_nanbeige4_3_3b] 68/150 | avg=4272.9ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Cited_nanbeige4_3_3b] 84/150 | avg=4439.5ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Cited_nanbeige4_3_3b] 100/150 | avg=4525.8ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Cited_nanbeige4_3_3b] 116/150 | avg=4622.2ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Cited_nanbeige4_3_3b] 132/150 | avg=4669.6ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Cited_nanbeige4_3_3b] 148/150 | avg=4735.6ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Cited_nanbeige4_3_3b] 150/150 | avg=4782.0ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Rand_nanbeige4_3_3b] 4/150 | avg=3906.8ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Rand_nanbeige4_3_3b] 20/150 | avg=3964.2ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Rand_nanbeige4_3_3b] 36/150 | avg=4062.9ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Rand_nanbeige4_3_3b] 52/150 | avg=4289.0ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Rand_nanbeige4_3_3b] 68/150 | avg=4332.8ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Rand_nanbeige4_3_3b] 84/150 | avg=4429.8ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Rand_nanbeige4_3_3b] 100/150 | avg=4561.4ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Rand_nanbeige4_3_3b] 116/150 | avg=4674.6ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Rand_nanbeige4_3_3b] 132/150 | avg=4725.6ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Rand_nanbeige4_3_3b] 148/150 | avg=4771.9ms/email | json_ok=100.0% | logit_hit=100.0%
+  [CF_Rand_nanbeige4_3_3b] 150/150 | avg=4814.0ms/email | json_ok=100.0% | logit_hit=100.0%
+
+=== [DONE nanbeige4_3_3b in 7519.0s] ===
+{
+  "grounding": {
+    "n_emails": 625,
+    "total_spans": 1263,
+    "exact_grounding_rate": 0.9778,
+    "fuzzy_grounding_rate_90": 0.9786,
+    "zero_hallucination_email_rate": 0.9568
+  },
+  "counterfactual": {
+    "n_evaluated": 150,
+    "n_clusters": 150,
+    "mean_delta_p_cited_removal": 0.0867,
+    "mean_delta_p_random_control": 0.0333,
+    "causal_gain_cited_minus_random": 0.0534,
+    "causal_gain_ci95_cluster_boot": [
+      0.0324,
+      0.0746
+    ],
+    "p_causal_gain_le_zero": 0.0,
+    "decision_flip_rate_cited": 0.28,
+    "decision_flip_rate_random_control": 0.1267
+  }
+}

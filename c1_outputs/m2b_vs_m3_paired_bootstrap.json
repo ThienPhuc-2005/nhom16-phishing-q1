@@ -1,0 +1,40 @@
+{
+  "label_source": "source_labeled_test",
+  "B": 1000,
+  "n_test_clusters": 12614,
+  "endpoints": {
+    "primary_delta_recall_naturally_urlless": {
+      "point_estimate": 0.0046,
+      "ci95_low": -0.0033,
+      "ci95_high": 0.0137,
+      "p_boot_le_zero": 0.189
+    },
+    "delta_recall_overall_at_val_fpr1": {
+      "point_estimate": 0.005,
+      "ci95_low": 0.0014,
+      "ci95_high": 0.0092,
+      "p_boot_le_zero": 0.002
+    },
+    "delta_macro_f1": {
+      "point_estimate": 0.0004,
+      "ci95_low": -0.0026,
+      "ci95_high": 0.0039,
+      "p_boot_le_zero": 0.401
+    },
+    "delta_flip_rate_effective_diff_at_val_fpr1": {
+      "point_estimate": -0.0004,
+      "ci95_low": -0.0014,
+      "ci95_high": 0.0004,
+      "p_boot_le_zero": 0.864
+    },
+    "delta_mean_abs_prob_diff_effective": {
+      "point_estimate": -0.0001,
+      "ci95_low": -0.0006,
+      "ci95_high": 0.0003,
+      "p_boot_le_zero": 0.66
+    }
+  },
+  "pre_registered_primary_pass": false,
+  "pre_registered_secondary_invariance_pass": false,
+  "matched_optimizer_steps": 3447
+}

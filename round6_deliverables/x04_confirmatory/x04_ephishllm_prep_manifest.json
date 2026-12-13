@@ -1,0 +1,32 @@
+{
+  "schema_version": "x04_ephishllm_prep_v1",
+  "downloaded_utc_post_tsa": "2026-12-13T12:24:37Z",
+  "raw_json_bytes": 12275474,
+  "raw_json_md5": "cf746e76f445ea169747fba3f0a6dbbb",
+  "raw_json_sha256": "56420b143e30343f6db723c3716e10abec9f72a67ba99ae2cc7c3a87b547f51f",
+  "raw_entries_total": 16616,
+  "dropped_invalid_label": 0,
+  "dropped_short_empty": 0,
+  "dropped_local_ref_overlap": 0,
+  "eligible_rows": 16616,
+  "eligible_clusters": 16614,
+  "selected_rows": 2000,
+  "selected_clusters": 1999,
+  "selected_pure_neg_clusters": 1029,
+  "selected_pure_pos_clusters": 970,
+  "selected_mixed_clusters": 0,
+  "selected_label_counts": {
+    "0": 1029,
+    "1": 971
+  },
+  "selected_language_counts": {
+    "en": 1364,
+    "it": 341,
+    "de": 284,
+    "fr": 5,
+    "es": 4,
+    "zh-cn": 1,
+    "ja": 1
+  },
+  "parquet_sha256": "bae7991e369b9af400f086d91aedb7d639441a276a6296e2cfbcb46e5b4b73a2"
+}

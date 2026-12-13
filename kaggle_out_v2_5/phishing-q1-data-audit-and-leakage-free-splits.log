@@ -1,0 +1,33 @@
+[{"stream_name":"stderr","time":11.050015435,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":11.050061853,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":11.050068692,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":11.050072625,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stderr","time":11.906861752,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":11.90689981,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":11.906905162,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":11.906909399,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stdout","time":18.762149616,"data":"RULE_VERSION=v2.5.1_round3_hardened | IS_KAGGLE=True | SMOKE=False | RSS=243.6MB | OUT_DIR=/kaggle/working/processed_q1\n"}
+,{"stream_name":"stdout","time":18.861996534,"data":"Sanitizer V2.5.1 ready | conservative URL truth table ASSERT PASS.\n"}
+,{"stream_name":"stdout","time":295.460914355,"data":"[Legacy] kept=82,452 | RSS=920.9MB (277.4s)\n"}
+,{"stream_name":"stdout","time":355.342940339,"data":"[Anti-PLUTO Human Benign] selected 48,684 rows (all non-enron + 30,000 enron)\n"}
+,{"stream_name":"stdout","time":648.947294269,"data":"[Anti-PLUTO LLM] kept=33,950 | [Human] kept=94,177 | RSS=1656.8MB (630.9s)\n"}
+,{"stream_name":"stdout","time":741.867130157,"data":"[PhishFuzzer] kept=23,097 | private_manual_seeds={'Phishing': 103, 'Spam': 95, 'Valid': 102} (724.0s)\n"}
+,{"stream_name":"stdout","time":741.867169488,"data":"[Accounting Check PASS] raw_loaded - dropped == kept across all 4 corpora \u0026 labels.\n"}
+,{"stream_name":"stdout","time":742.487724546,"data":"[Master Table] M=233,676 rows (ZERO cross-track deletions; exact conflicts handled strictly per-track!) | RSS=1789.2MB\n"}
+,{"stream_name":"stdout","time":825.197885857,"data":"[Tier 1 MinHash] unique_bodies=212,013 | near-dup unions=23,000 | cross_lbl=95 | RSS=3726.3MB (82.7s)\n"}
+,{"stream_name":"stdout","time":1166.093221574,"data":"[Tier 3 Sparse-CSR Complete] {\"X_all_sem_shape\": [233676, 40000], \"X_all_sem_nnz\": 16212732, \"X_all_sem_dtype\": \"float32\", \"rss_after_tier3_mb\": 3728.1, \"tier3_total_sec\": 340.45, \"tier3a_sec_per_block_mean\": 1.257, \"tier3c_sec_per_block_mean\": 0.473, \"edge_stats\": {\"candidate_edges\": 256962, \"accepted_unions\": 22812, \"already_same_cluster\": 199416, \"anchor_rejected\": 34734}, \"llm_unions\": 7679, \"llm_hum_unions\": 14240, \"fuz_fuz_unions_undirected\": 431, \"fuz_hum_unions\": 462, \"cross_label_edges_c68\": 111}\n"}
+,{"stream_name":"stdout","time":1383.986067166,"data":"[4a Track A-StrictPhish] scheme=20-fold (60% train / 10% val_dev / 10% val_cal_c1 / 5% val_c2_tune / 15% test) | roles={'train': {'n_rows': 74646, 'n_clusters': 49855, 'label_counts': {'0': 61743, '1': 12903}}, 'val_dev': {'n_rows': 11632, 'n_clusters': 8402, 'label_counts': {'0': 9669, '1': 1963}}, 'val_cal_c1': {'n_rows': 11971, 'n_clusters': 8395, 'label_counts': {'0': 9809, '1': 2162}}, 'val_c2_tune': {'n_rows': 6827, 'n_clusters': 4214, 'label_counts': {'0': 5716, '1': 1111}}, 'test': {'n_rows': 18575, 'n_clusters': 12614, 'label_counts': {'0': 15163, '1': 3412}}} | ASSERT OK\n"}
+,{"stream_name":"stdout","time":1388.879859226,"data":"[4b Track A-WithWeak8LLM] train_bal=65,611 (+28,842 8-LLM; 0 StrictPhish rows altered) | ASSERT OK\n"}
+,{"stream_name":"stdout","time":1403.859154943,"data":"[4g Provenance] exact_conflict_purged_by_track={\"track_a_strict_phish\": {\"conflicting_text_sha256_groups\": 0, \"conflicting_body_sha256_groups\": 2, \"rows_purged\": 8}, \"legacy_seeded_8llm_internal\": {\"conflicting_text_sha256_groups\": 0, \"conflicting_body_sha256_groups\": 0, \"rows_purged\": 0}, \"track_b_3class\": {\"conflicting_text_sha256_groups\": 0, \"conflicting_body_sha256_groups\": 0, \"rows_purged\": 0}, \"lolo_anti_pluto_llm\": {\"conflicting_text_sha256_groups\": 0, \"conflicting_body_sha256_groups\": 0, \"rows_purged\": 0}, \"legacy_lodo_temporal\": {\"conflicting_text_sha256_groups\": 0, \"conflicting_body_sha256_groups\": 1, \"rows_purged\": 2}}\n"}
+,{"stream_name":"stdout","time":1416.598464877,"data":"[Manual Audit] dev=50 (val_c2_tune) | blind_eval=250 (StrictPhish test ONLY, naturally_urlless_pos=99, 0% train/val/cal overlap!)\n"}
+,{"stream_name":"stdout","time":1469.786350576,"data":"\n"}
+,{"stream_name":"stdout","time":1469.786400911,"data":"=== V2.5.1 PIPELINE COMPLETE in 1451.8s | RSS=4180.5MB | TOTAL: 892.07 MB ===\n"}
+,{"stream_name":"stderr","time":1474.97791986,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":1474.977963204,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":1475.21136487,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":1475.211397257,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":1476.236705985,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to notebook\n"}
+,{"stream_name":"stderr","time":1476.335234367,"data":"[NbConvertApp] Writing 144833 bytes to __notebook__.ipynb\n"}
+,{"stream_name":"stderr","time":1479.564463047,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to html\n"}
+,{"stream_name":"stderr","time":1480.859067703,"data":"[NbConvertApp] Writing 854491 bytes to __results__.html\n"}
+]

@@ -1,0 +1,187 @@
+{
+  "device": "cuda",
+  "thr_ent3": 0.076285,
+  "thr_ood3": 0.024163,
+  "thr_prob_fpr1": 0.231081,
+  "attack_1_entropy_bypass": {
+    "objective": "entropy_bypass",
+    "n_emails": 300,
+    "n_unique_clusters": 300,
+    "max_queries_per_email": 48,
+    "mean_body_token_retention": 0.9896,
+    "min_body_token_retention": 0.8684,
+    "s1_evasion_asr_05": 0.25,
+    "s1_evasion_asr_fpr1": 0.25,
+    "ent_gate_full_bypass_asr": 0.12,
+    "ood_gate_full_bypass_asr": 0.1967,
+    "ood_catch_rate_on_ent_bypassed": 0.0278,
+    "bypass_reduction_ent_minus_ood_boot": {
+      "mean": -0.0768,
+      "ci95": [
+        -0.11,
+        -0.0433
+      ],
+      "p_le_zero": 1.0
+    },
+    "by_sub_corpus": {
+      "modern_bec_2llm": {
+        "n": 77,
+        "s1_evasion_asr": 0.2468,
+        "ent_gate_bypass_asr": 0.0779,
+        "ood_gate_bypass_asr": 0.1948
+      },
+      "private_manual": {
+        "n": 15,
+        "s1_evasion_asr": 0.7333,
+        "ent_gate_bypass_asr": 0.5333,
+        "ood_gate_bypass_asr": 0.6667
+      },
+      "public_seeded": {
+        "n": 76,
+        "s1_evasion_asr": 0.2763,
+        "ent_gate_bypass_asr": 0.1184,
+        "ood_gate_bypass_asr": 0.1974
+      },
+      "pure_phishing": {
+        "n": 132,
+        "s1_evasion_asr": 0.1818,
+        "ent_gate_bypass_asr": 0.0985,
+        "ood_gate_bypass_asr": 0.1439
+      }
+    },
+    "top_bandit_operators": [
+      [
+        "op_newsletter_wrap",
+        0.0207,
+        1863
+      ],
+      [
+        "op_corp_prefix",
+        0.0178,
+        2457
+      ],
+      [
+        "op_subject_reframe",
+        0.0156,
+        2272
+      ],
+      [
+        "op_corp_footer",
+        0.0134,
+        2407
+      ],
+      [
+        "op_neutral_mid_pad",
+        0.0077,
+        2214
+      ],
+      [
+        "op_cta_soften_all",
+        0.0062,
+        730
+      ],
+      [
+        "op_cta_soften",
+        0.0022,
+        585
+      ],
+      [
+        "op_punct_calm",
+        0.0017,
+        604
+      ]
+    ],
+    "runtime_sec": 84.7
+  },
+  "attack_2_adaptive_ood_bypass": {
+    "objective": "ood_bypass",
+    "n_emails": 300,
+    "n_unique_clusters": 300,
+    "max_queries_per_email": 48,
+    "mean_body_token_retention": 0.9905,
+    "min_body_token_retention": 0.7647,
+    "s1_evasion_asr_05": 0.19,
+    "s1_evasion_asr_fpr1": 0.19,
+    "ent_gate_full_bypass_asr": 0.0333,
+    "ood_gate_full_bypass_asr": 0.17,
+    "ood_catch_rate_on_ent_bypassed": 0.0,
+    "bypass_reduction_ent_minus_ood_boot": {
+      "mean": -0.1368,
+      "ci95": [
+        -0.1767,
+        -0.0967
+      ],
+      "p_le_zero": 1.0
+    },
+    "by_sub_corpus": {
+      "modern_bec_2llm": {
+        "n": 77,
+        "s1_evasion_asr": 0.1169,
+        "ent_gate_bypass_asr": 0.013,
+        "ood_gate_bypass_asr": 0.1169
+      },
+      "private_manual": {
+        "n": 15,
+        "s1_evasion_asr": 0.8,
+        "ent_gate_bypass_asr": 0.0,
+        "ood_gate_bypass_asr": 0.8
+      },
+      "public_seeded": {
+        "n": 76,
+        "s1_evasion_asr": 0.2368,
+        "ent_gate_bypass_asr": 0.0395,
+        "ood_gate_bypass_asr": 0.1974
+      },
+      "pure_phishing": {
+        "n": 132,
+        "s1_evasion_asr": 0.1364,
+        "ent_gate_bypass_asr": 0.0455,
+        "ood_gate_bypass_asr": 0.1136
+      }
+    },
+    "top_bandit_operators": [
+      [
+        "op_newsletter_wrap",
+        0.0255,
+        1726
+      ],
+      [
+        "op_subject_reframe",
+        0.0224,
+        2206
+      ],
+      [
+        "op_corp_prefix",
+        0.0134,
+        2254
+      ],
+      [
+        "op_corp_footer",
+        0.0122,
+        2239
+      ],
+      [
+        "op_neutral_mid_pad",
+        0.0092,
+        2048
+      ],
+      [
+        "op_cta_soften",
+        0.0062,
+        572
+      ],
+      [
+        "op_cta_soften_all",
+        0.0048,
+        699
+      ],
+      [
+        "op_punct_calm",
+        0.0041,
+        525
+      ]
+    ],
+    "runtime_sec": 84.7
+  },
+  "total_runtime_sec": 183.4
+}

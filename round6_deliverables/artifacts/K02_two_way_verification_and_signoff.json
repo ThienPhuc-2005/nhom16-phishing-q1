@@ -1,0 +1,335 @@
+{
+  "task_id": "K02",
+  "generated_utc": "2026-12-13T14:47:21Z",
+  "machine_verification_passed": true,
+  "human_second_reviewer_signoff": "PENDING",
+  "forbidden_overclaim_checks": [
+    {
+      "code": "C01_first_cascade",
+      "hits_manuscript": [],
+      "hits_word": [],
+      "clean": true
+    },
+    {
+      "code": "C02_causal_33",
+      "hits_manuscript": [],
+      "hits_word": [],
+      "clean": true
+    },
+    {
+      "code": "C03_strict_pareto",
+      "hits_manuscript": [],
+      "hits_word": [],
+      "clean": true
+    },
+    {
+      "code": "C04_guarantees_1pct_ood",
+      "hits_manuscript": [],
+      "hits_word": [],
+      "clean": true
+    },
+    {
+      "code": "C05_prereg_blind",
+      "hits_manuscript": [],
+      "hits_word": [],
+      "clean": true
+    },
+    {
+      "code": "C06_all_real_emails",
+      "hits_manuscript": [],
+      "hits_word": [],
+      "clean": true
+    },
+    {
+      "code": "C07_direct_e2e_71ms",
+      "hits_manuscript": [],
+      "hits_word": [],
+      "clean": true
+    },
+    {
+      "code": "C08_zero_leakage_proof",
+      "hits_manuscript": [],
+      "hits_word": [],
+      "clean": true
+    },
+    {
+      "code": "C09_m3_proven_urlless",
+      "hits_manuscript": [],
+      "hits_word": [],
+      "clean": true
+    },
+    {
+      "code": "C10_three_train_runs",
+      "hits_manuscript": [],
+      "hits_word": [],
+      "clean": true
+    },
+    {
+      "code": "STALE_WORD_TABLE1",
+      "hits_manuscript": [],
+      "hits_word": [],
+      "clean": true
+    }
+  ],
+  "two_way_numeric_checks": [
+    {
+      "key": "D01_PhishPLENS_MD5",
+      "token": "fb52a20ae6de88d8fd0487874977bfc3",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "D01_PhishPLENS_755",
+      "token": "755",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "D01_PhishPLENS_32_gap",
+      "token": "32",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "D01_PhishVal_2000",
+      "token": "2.000",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "D02_Unseen_10035",
+      "token": "10.035",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "D02_Ref_134853",
+      "token": "134.853",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "N02_Qwen_pmin",
+      "token": "0,434757",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "N02_Gemma_pmin",
+      "token": "0,545478",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "N02_tau_sys",
+      "token": "0,080839",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "N03_Internal_B_50",
+      "token": "+50",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "N03_Internal_B_60",
+      "token": "+60",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "N03_PhishPLENS_B_neg26",
+      "token": "-26",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "N03_PhishVal_B_2",
+      "token": "+2",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "N03_8LLM_B_neg23",
+      "token": "-23",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "N03_PhishPLENS_floor_767",
+      "token": "7,67",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "N04_Internal_Qwen_50_25",
+      "token": "50",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "N04_PhishVal_Qwen_84_2",
+      "token": "84",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "N05_Internal_Qwen_TPmax_3361",
+      "token": "3.361",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "N05_Internal_Gemma_TPmax_3332",
+      "token": "3.332",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "S02_PL_Qwen_dMF1_225",
+      "token": "+2,25",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "S02_PL_Qwen_Bonf_039",
+      "token": "+0,39",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "S02_PL_Gemma_Bonf_neg006",
+      "token": "-0,06",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "S02_PV_Qwen_dMF1_478",
+      "token": "+4,78",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "S02_PV_Gemma_dMF1_425",
+      "token": "+4,25",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "S02_PV_FPR_CI_196",
+      "token": "1,96%",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "S03_PV_LOO_0402",
+      "token": "0,402%",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "X01_ArmB_n33_235",
+      "token": "23,5%",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "X02_Direct_Qwen_7422",
+      "token": "74,22",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "X02_Direct_Gemma_10363",
+      "token": "103,63",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "X02_OOD_83208",
+      "token": "832,08",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "X02_OOD_p99_5922",
+      "token": "5.922,40",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "X04_TSA_DigiCert",
+      "token": "DigiCert",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "X04_H1_329",
+      "token": "+3,29",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "X04_CI_219",
+      "token": "+2,19",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "X04_B_neg21",
+      "token": "-21",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "X04_Gemma_MF1_8710",
+      "token": "87,10%",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    },
+    {
+      "key": "X04_Qwen_FPR_330",
+      "token": "3,30%",
+      "in_manuscript": true,
+      "in_word": true,
+      "passed": true
+    }
+  ]
+}

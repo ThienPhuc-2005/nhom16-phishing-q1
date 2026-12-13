@@ -1,0 +1,198 @@
+{
+  "task_id": "D02",
+  "generated_utc": "2026-12-13T11:12:04Z",
+  "track_a_5role_counts": {
+    "train": {
+      "n_rows": 74646,
+      "n_clusters": 49855
+    },
+    "val_dev": {
+      "n_rows": 11632,
+      "n_clusters": 8402
+    },
+    "val_cal_c1": {
+      "n_rows": 11971,
+      "n_clusters": 8395
+    },
+    "val_c2_tune": {
+      "n_rows": 6827,
+      "n_clusters": 4214
+    },
+    "test": {
+      "n_rows": 18575,
+      "n_clusters": 12614
+    }
+  },
+  "track_a_total_rows": 123651,
+  "v25_pipeline_exact_overlap_post_dedup": {
+    "phishfuzzer": {
+      "phishfuzzer": 23015,
+      "anti_pluto_llm": 0,
+      "legacy": 1063,
+      "anti_pluto_human": 85
+    },
+    "anti_pluto_llm": {
+      "phishfuzzer": 0,
+      "anti_pluto_llm": 33916,
+      "legacy": 0,
+      "anti_pluto_human": 2
+    },
+    "legacy": {
+      "phishfuzzer": 1063,
+      "anti_pluto_llm": 0,
+      "legacy": 77053,
+      "anti_pluto_human": 3439
+    },
+    "anti_pluto_human": {
+      "phishfuzzer": 85,
+      "anti_pluto_llm": 2,
+      "legacy": 3439,
+      "anti_pluto_human": 92039
+    }
+  },
+  "kaggle_pipeline_writes_body_sha256_col": true,
+  "local_parquet_availability": {
+    "train_full (74,646)": "chỉ có trên Kaggle/Colab (không lưu bản thô trên đĩa cục bộ)",
+    "val_dev (11,632)": "chỉ có trên Kaggle/Colab (không lưu bản thô trên đĩa cục bộ)",
+    "val_cal_c1 (11,971)": "chỉ có trên Kaggle/Colab (không lưu bản thô trên đĩa cục bộ)",
+    "val_c2_tune (6,827)": "có cục bộ (c1_track_a_val_c2_tune_preds_for_c2.parquet, có text_canonical, không có cột body_sha256 sẵn)",
+    "test (18,575)": "có cục bộ (c1_track_a_test_preds_for_c2.parquet, có text_canonical, không có cột body_sha256 sẵn)",
+    "unseen_8llm_ham (11,202)": "có cục bộ (c1_unseen_8llm_ham_preds.parquet, có text_canonical, không có cột body_sha256 sẵn)"
+  },
+  "unseen_8llm_ham_audit": {
+    "total_rows": 11202,
+    "total_clusters": 10459,
+    "colab_5role_cluster_overlap": {
+      "train": {
+        "overlap_rows": 0,
+        "overlap_clusters": 0
+      },
+      "val_dev": {
+        "overlap_rows": 0,
+        "overlap_clusters": 0
+      },
+      "val_cal_c1": {
+        "overlap_rows": 0,
+        "overlap_clusters": 0
+      },
+      "val_c2_tune": {
+        "overlap_rows": 284,
+        "overlap_clusters": 192
+      },
+      "test": {
+        "overlap_rows": 883,
+        "overlap_clusters": 571
+      }
+    },
+    "disjoint_all_5_roles_rows": 10035,
+    "disjoint_all_5_roles_clusters": 9696,
+    "local_text_sha256_overlap_with_val_c2_tune_all": 0,
+    "local_text_sha256_overlap_with_test_all": 0,
+    "local_body_sha256_derived_overlap_with_val_c2_tune_all": 0,
+    "local_body_sha256_derived_overlap_with_test_all": 0,
+    "local_text_sha256_overlap_with_val_c2_tune_disjoint10035": 0,
+    "local_text_sha256_overlap_with_test_disjoint10035": 0,
+    "local_body_sha256_derived_overlap_with_val_c2_tune_disjoint10035": 0,
+    "local_body_sha256_derived_overlap_with_test_disjoint10035": 0,
+    "round5_colab_body_sha256_missing_rows": 11202,
+    "round6_local_body_sha256_derived_covered_rows": 11202,
+    "round6_local_body_sha256_empty_rows": 0
+  },
+  "masked_8llm_zeroshot_audit": {
+    "found": true,
+    "file": "anti_pluto_masked_8llm_zeroshot_test.parquet",
+    "n_rows_total": 25252,
+    "n_clusters_total": 19623,
+    "overlap_by_role": {
+      "train": {
+        "overlap_rows": 0,
+        "overlap_clusters": 0,
+        "overlap_pos_rows": 0,
+        "overlap_neg_rows": 0
+      },
+      "val_dev": {
+        "overlap_rows": 0,
+        "overlap_clusters": 0,
+        "overlap_pos_rows": 0,
+        "overlap_neg_rows": 0
+      },
+      "val_cal_c1": {
+        "overlap_rows": 0,
+        "overlap_clusters": 0,
+        "overlap_pos_rows": 0,
+        "overlap_neg_rows": 0
+      },
+      "val_c2_tune": {
+        "overlap_rows": 396,
+        "overlap_clusters": 241,
+        "overlap_pos_rows": 112,
+        "overlap_neg_rows": 284
+      },
+      "test": {
+        "overlap_rows": 1208,
+        "overlap_clusters": 722,
+        "overlap_pos_rows": 325,
+        "overlap_neg_rows": 883
+      }
+    },
+    "n_rows_disjoint_all_5_roles": 23648,
+    "n_clusters_disjoint_all_5_roles": 18660
+  },
+  "external_holdout_colab_audit": {
+    "PhishPLENS": {
+      "name": "PhishPLENS",
+      "n_rows": 755,
+      "n_ref_v25_plus_unseen_rows": 134853,
+      "exact_text_sha256_overlap": 0,
+      "exact_body_sha256_overlap": 0,
+      "max_tfidf_cosine_observed": 1.0,
+      "p99_tfidf_cosine_observed": 0.7361,
+      "n_rows_cos_ge_085": 1,
+      "n_rows_cos_ge_070": 11
+    },
+    "PhishVal_v3": {
+      "name": "PhishVal_v3",
+      "n_rows": 2000,
+      "n_ref_v25_plus_unseen_rows": 134853,
+      "exact_text_sha256_overlap": 0,
+      "exact_body_sha256_overlap": 0,
+      "max_tfidf_cosine_observed": 0.479,
+      "p99_tfidf_cosine_observed": 0.4328,
+      "n_rows_cos_ge_085": 0,
+      "n_rows_cos_ge_070": 0
+    }
+  },
+  "external_holdout_round6_local_patch": {
+    "PhishPLENS_vs_unseen_11202": {
+      "text_sha256_overlap_rows": 0,
+      "body_sha256_stored_overlap_rows": 0,
+      "body_sha256_derived_overlap_unique": 0
+    },
+    "PhishPLENS_vs_test_18575": {
+      "text_sha256_overlap_rows": 0,
+      "body_sha256_stored_overlap_rows": 0,
+      "body_sha256_derived_overlap_unique": 0
+    },
+    "PhishPLENS_vs_val_c2_tune_6827": {
+      "text_sha256_overlap_rows": 0,
+      "body_sha256_stored_overlap_rows": 0,
+      "body_sha256_derived_overlap_unique": 0
+    },
+    "PhishVal_v3_vs_unseen_11202": {
+      "text_sha256_overlap_rows": 0,
+      "body_sha256_stored_overlap_rows": 0,
+      "body_sha256_derived_overlap_unique": 0
+    },
+    "PhishVal_v3_vs_test_18575": {
+      "text_sha256_overlap_rows": 0,
+      "body_sha256_stored_overlap_rows": 0,
+      "body_sha256_derived_overlap_unique": 0
+    },
+    "PhishVal_v3_vs_val_c2_tune_6827": {
+      "text_sha256_overlap_rows": 0,
+      "body_sha256_stored_overlap_rows": 0,
+      "body_sha256_derived_overlap_unique": 0
+    }
+  },
+  "forensic_limitation_note": "Trong nhật ký Round 5 Colab (run_round5_colab_a100.py dòng 224-235 & 298-299), băm toàn văn text_sha256 phủ đủ 134.853 dòng (5 vai trò Track A = 123.651 + unseen_8llm_ham = 11.202). Riêng cột body_sha256 của 5 vai trò Track A phụ thuộc việc cột đó có mặt trong tệp parquet Kaggle (pipeline V2.5 có sinh cột body_sha256: True), còn tập bổ sung 11.202 thư âm chưa có cột body_sha256 khi chạy Colab (thiếu 11.202 dòng ở phép kiểm thân thư Round 5). Round 6 đã tính bổ sung body_sha256 dẫn xuất từ text_canonical cho toàn bộ 11.202 thư âm, 18.575 thư test và 6.827 thư val_c2_tune trên máy cục bộ và xác nhận 0 trùng khớp với PhishPLENS và PhishVal v3. Với 3 vai trò train/val_dev/val_cal_c1 (98.249 dòng không lưu bản thô cục bộ), chỉ kết luận theo phạm vi đã ghi nhận ở Round 5 Colab (text_sha256 & TF-IDF cosine phủ đủ 134.853 dòng; body_sha256 theo cột sẵn có của parquet Kaggle)."
+}

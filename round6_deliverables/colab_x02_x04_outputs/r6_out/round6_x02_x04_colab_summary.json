@@ -1,0 +1,25 @@
+{
+  "schema_version": "round6_x02_x04_colab_summary_v1",
+  "gpu_name": "NVIDIA L4",
+  "vram_gb": 23.66,
+  "runtime_sec": 2516.5,
+  "parity_check_64": {
+    "max_p_diff": 0.001088,
+    "gate_match": 64
+  },
+  "x04_ephishllm_coverage": {
+    "n_rows": 2000,
+    "n_open": 352,
+    "esc_rate": 0.176,
+    "qwen_valid": 352,
+    "qwen_fallback": 0,
+    "gemma_valid": 352,
+    "gemma_fallback": 0
+  },
+  "x02_summary": {
+    "qwen_cls_mean_ms": 74.223,
+    "qwen_cls_p99_ms": 59.667,
+    "gemma_cls_mean_ms": 103.632,
+    "gemma_cls_p99_ms": 59.316
+  }
+}

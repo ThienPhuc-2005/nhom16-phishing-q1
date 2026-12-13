@@ -1,0 +1,303 @@
+{
+  "task_id": "K01",
+  "generated_utc": "2026-12-13T11:12:04Z",
+  "audited_files": [
+    "C:\\dev\\iot-hoc\\tai-lieu-truong\\02-hoc-may-cho-bao-mat\\PAPER1_Q1_MASTER_BLUEPRINT.md",
+    "C:\\dev\\iot-hoc\\tai-lieu-truong\\02-hoc-may-cho-bao-mat\\AI_GRADING_CONTEXT_AND_RESULTS_ROUND5_2026_12_13.md",
+    "C:\\dev\\iot-hoc\\tai-lieu-truong\\02-hoc-may-cho-bao-mat\\Nhom16_BaoCao_Q1_Full_C1_C5_2026_12_11.docx",
+    "C:\\dev\\iot-hoc\\tai-lieu-truong\\02-hoc-may-cho-bao-mat\\c2_c3_final_on_c1\\run_round5_local_final_analysis_and_figures.py"
+  ],
+  "n_claims_audited": 11,
+  "claims": [
+    {
+      "id": "C01",
+      "risk_label": "Tuyên bố độc quyền/lần đầu về định tuyến chọn lọc phishing",
+      "patterns": [
+        "first",
+        "lần đầu",
+        "novel selective",
+        "rarely isolate"
+      ],
+      "evidence_table": "N01 (L1 Alajaji 2026, L3 Jitkrittum 2023, L6 AURA 2026), N04, N05",
+      "denominator_threshold": "N/A (phạm vi đóng góp khoa học)",
+      "status_tag": "Định vị bài toán",
+      "action": "Bỏ mọi hàm ý 'lần đầu dùng định tuyến chọn lọc'; định vị bài là quy trình kiểm toán quyết định (miền điểm chặn, giới hạn 2 nhánh có dự phòng, phân rã lỗi sửa/lỗi mới so với đối chứng không LLM).",
+      "hits_blueprint": [
+        "s at low average latency. Yet cascade evaluations rarely isolate whether an LLM alters final binary verdicts beyond gating, fallback r"
+      ],
+      "hits_round5_ctx": [],
+      "hits_word_docx": [],
+      "hits_fig_script": []
+    },
+    {
+      "id": "C02",
+      "risk_label": "Quy nguyên nhân nhân quả chỉ vì n=33 mẫu làm Platt thất bại",
+      "patterns": [
+        "small-sample.*platt",
+        "n\\s*=\\s*33.*collapse",
+        "33 mẫu",
+        "platt.*0\\.4558"
+      ],
+      "evidence_table": "N02 (miền [-20,20]: p_min Qwen=0.4348, Gemma=0.5455 > τ=0.080839)",
+      "denominator_threshold": "z in [-20, 20]; τ_sys = 0.080839; Qwen a=0.029659, b=0.330712; Gemma a=0.007817, b=0.338754",
+      "status_tag": "Toán học cố định (nhưng nguyên nhân n=33 chưa chứng minh nhân quả — cần X01 nếu muốn nói nhân quả)",
+      "action": "Khẳng định mệnh đề tất định: với tham số Platt đã khóa trên miền cắt [-20, 20], p_min > τ_sys nên mọi ca hợp lệ bị gắn dương; tách rõ quan sát cỡ mẫu fit n=33 khỏi kết luận nhân quả.",
+      "hits_blueprint": [
+        "holding rules—why do ranking gains collapse under small-sample shared-threshold Platt scaling, and does decoupling `(τ_closed, τ_open)` replicate prospecti",
+        "S 755` & `PhishVal v3 2,000`)**, proving both the small-sample shared-threshold Platt fail-open trap (`Rule A` `100%` identity on both holdouts) and the pr",
+        "ed protocol—fitting 2-parameter Platt scaling on `n = 33` valid open development rows and applying a single shared Cluster-CP95 threshold (`τ_sys = 0.080839`)—both Platt slopes collapse (`a = 0.0297` Qwen; `0.0078` Gemma-4), bounding every valid Stage-2 p",
+        "`). Under the locked protocol—fitting 2-parameter Platt scaling on `n = 33` valid open development rows and applying a single shared Cluster-CP95 threshold (`τ_sys = 0.080839`)—both Platt slopes collapse (`a = 0.0297` Qwen; `0.0078` Gemma-4), bounding every valid Stage-2 probability above `0.4558 >> τ_sys` (implied cutpoints `ℓ* = -93.1` and `-354.3`). Consequently"
+      ],
+      "hits_round5_ctx": [
+        "m** (gấp `7.2×` mức `1.33` chung). - **Chứng minh Platt collapse & `149` mẫu mở chung:** Platt fit trên `n=33` cho `a = 0.0297` (Qwen, `ℓ* = -93.12`) và `a = 0.0078` (Gemma, `ℓ* = -354.33`) → `min(p₂) = 0.4558 / 0.5455 >> τ_sys = 0.080839` (`0` dòng hợp lệ bị lật về benign). Trê"
+      ],
+      "hits_word_docx": [],
+      "hits_fig_script": []
+    },
+    {
+      "id": "C03",
+      "risk_label": "Tuyên bố cả hai LLM vượt trội Pareto đồng thời (strictly Pareto-dominates)",
+      "patterns": [
+        "strictly Pareto-dominates",
+        "Pareto dominance",
+        "vượt trội đồng thời"
+      ],
+      "evidence_table": "S02 (PhishPLENS n=755 vs C1 hai ngưỡng: Qwen ΔFP=-10, ΔFN=-7 [ΔRec +1.86pp, KTC chứa 0]; Gemma ΔFP=-23, ΔFN=+5 [ΔRec -1.33pp])",
+      "denominator_threshold": "PhishPLENS n=755 (377 pos / 378 neg), đối chứng C1 hai ngưỡng (0.080839 / 0.5) và C1 đơn (0.072410)",
+      "status_tag": "Cố định trên Round 5; phân tích S02 là hồi cứu",
+      "action": "XÓA cụm 'strictly Pareto-dominates' áp chung cho cả hai mô hình. Ghi đúng: cả hai tăng Macro-F1 so với C1 hai ngưỡng trên PhishPLENS; Qwen có recall quan sát cao hơn nhưng KTC 95% chứa 0, còn Gemma giảm 23 FP nhưng tăng 5 FN (-1.33 pp recall). So với C1 đơn 0.072410, KTC 95% của ΔMacro-F1 chứa 0 trên cả hai tập ngoài.",
+      "hits_blueprint": [
+        "C1). Decoupling `(τ_closed, τ_open = logit > 0)` strictly Pareto-dominates the zero-LLM `Two-Thr C1` control (`Qwen`: `ΔFPR -2.65 pp, p = 0.0026",
+        "ctive replication of Locked fail-open & Decoupled Pareto dominance over `Two-Thr C1` (Fig. 4a), **`NVIDIA L4` `batch=1` homogeneous wall",
+        "F1 = +2.25 pp` (`p = 0.0014–0.0022`)** → **Strict Pareto dominance!**   - **`Decoupled Gemma − Two-Thr C1 (0 LLM control)`:** **`ΔFPR =",
+        "%` identity on both holdouts) and the prospective Pareto dominance of decoupled `(τ_closed, τ_open = logit > 0)` over zero-LLM `Two-Thr"
+      ],
+      "hits_round5_ctx": [],
+      "hits_word_docx": [],
+      "hits_fig_script": []
+    },
+    {
+      "id": "C04",
+      "risk_label": "Tuyên bố giữ FPR ≤ 1% khi đổi nguồn ngoài",
+      "patterns": [
+        "FPR.*under.*1%",
+        "≤\\s*1%",
+        "0\\.80%.*≤\\s*1%",
+        "under budget"
+      ],
+      "evidence_table": "N03 & S03 (PhishPLENS closed FP=29/378=7.67% > budget 3; 8-LLM 10,035 closed FP=123 > budget 100; PhishVal 8/1000=0.80% nhưng chỉ nằm trong 3/36 cụm âm, KTC lên ~1.96%)",
+      "denominator_threshold": "α=1%: Nội bộ B=+50/+60; PhishPLENS B=-26 (bất khả thi); 8-LLM B=-23 (bất khả thi); PhishVal B=+2 (8/1000, 3/36 cụm âm)",
+      "status_tag": "Hồi cứu trên dự đoán khóa",
+      "action": "Không suy rộng thành cam kết giữ FPR ≤ 1% khi đổi miền. Nêu đồng thời: PhishVal đạt 0.80% theo thư nhưng KTC cụm tới ~1.96% (3/36 cụm âm); PhishPLENS bất khả thi (sàn đóng 7.67%); 8-LLM 10.035 bất khả thi (sàn đóng 1.23%).",
+      "hits_blueprint": [
+        "s; `1.115%–1.220%`) despite holding cluster-level FPR under `1%` (`0.761%–0.857%`) due to `9.53` rows/cluster multiplicity in FP-bearing cluste",
+        "0%` to `Rule A` (`0/755` disagreements, worsening FPR `+1.32 pp`, `p = 0.029–0.032`), whereas on the `80` open emails both LLMs strongly outperform near-random `C1` (`AUC 0.7970` Qwen, `0.8667` Gemma-4 vs `0.4600` C1). Decoupling `(τ_closed, τ_open = logit > 0)` strictly Pareto-dominates the zero-LLM `Two-Thr C1` control (`Qwen`: `ΔFPR -2.65 pp, p = 0.0026–0.0042`; `ΔRec +1.86 pp`; `ΔMacro-F1 +2.25 pp, p = 0.0014–0.0022`; `Gemma-4`: `ΔFPR -6.08 pp, p = 0.0002`, cutting open FPs `34 -> 1`; `ΔMacro-F1 +2.35 pp, p = 0.0096–0.0106`), while `PhishVal v3` (`168/2,000` open; `AUC 0.9902` Qwen, `1.0000` Gemma-4 vs `0.6019` C1) reduces Row-FPR back under budget (`2.60% -> 0.80% ≤ 1%`, `0/18` open FP) and lifts Macro-F1 `+4.78 / +4.25 pp` (`p = 0.0002–",
+        "ocol with an explicit false-positive budget (`FPR ≤ 1%`), when does escalating uncertain/OOD emails from a fast schema-invar",
+        "educes Row-FPR back under budget (`2.60% -> 0.80% ≤ 1%`, `0/18` open FP) and lifts Macro-F1 `+4.78 / +4.25 pp` (`p = 0.0002–"
+      ],
+      "hits_round5_ctx": [
+        "đủ (`Cluster-CP95` giữ Cluster-FPR `0.744–0.857% ≤ 1%`, còn Row-FPR vượt `1%` vì cụm chứa FP có `9.53` dòng/cụm vs `1.33` t",
+        "C2` (kiểm toán quyết định cuối dưới ngân sách FP `≤ 1%`: cơ chế Platt collapse, hòa giải Row vs Cluster FPR, sàn nhánh đóng",
+        "ng đơn vị thiết kế** (`Cluster-FPR = 0.744–0.857% ≤ 1%`), còn Row-FPR vượt `1%` vì các cụm chứa FP có trung bình **`9.53` dò",
+        "mở (`34 -> 1`), không thể tự kéo tổng FPR xuống `≤ 1%` khi Stage-1 lệch phân phối mạnh ở nhánh đóng.  ### 4.2. Holdout Tiến"
+      ],
+      "hits_word_docx": [],
+      "hits_fig_script": [
+        ") Decoupling Moves Both LLMs Past Two-Thr C1 Into ≤1% Budget\", pad=10)     ax2.legend(loc=\"lower left\", frameon=True, frame"
+      ]
+    },
+    {
+      "id": "C05",
+      "risk_label": "Dùng thuật ngữ 'pre-registered blind' như đăng ký trước độc lập bên thứ ba",
+      "patterns": [
+        "pre-registered",
+        "blind prospective",
+        "tiền đăng ký"
+      ],
+      "evidence_table": "D01, S01 (round5_prospective_protocol_lock.json có SHA-256 cục bộ, timestamp cục bộ, prompt hash chỉ chứa system prompt, chưa có đóng dấu thời gian bên thứ ba)",
+      "denominator_threshold": "lock_content_sha256 = a68fa62e...; 12 cấu hình khóa",
+      "status_tag": "Khóa cục bộ trước suy luận Round 5; mọi phân tích Round 6 là hồi cứu",
+      "action": "Đổi 'pre-registered blind prospective' thành 'khóa cấu hình nội bộ bằng SHA-256 trước lượt suy luận ghi nhận (locally locked before inference)'; ghi rõ thiếu dấu thời gian độc lập bên thứ ba và toàn bộ Round 6 là hồi cứu.",
+      "hits_blueprint": [
+        "ap across `train`/`val_dev`/`val_cal_c1`) and two pre-registered blind external holdouts published in Oct–Nov 2026 (`PhishPLENS`, `755",
+        "while decoupled LLMs rescue `6–7/7` open FPs. > > Pre-registered blind prospective evaluation replicates every mechanism without retun",
+        "5 negative case studies. | | **Main Body** | **§6 Pre-Registered Blind Prospective Validation & Single-GPU Systems Profile** | SHA-256",
+        "lidation & Single-GPU Systems Profile** | SHA-256 pre-registered lock (`a68fa62e...`), **`PhishPLENS` (`755` real `.eml`)** & **`Phish"
+      ],
+      "hits_round5_ctx": [
+        "Trạng thái | |---|---|---|---| | **1** | **Thiếu blind prospective external holdout** (mọi thử nghiệm Round 4D đều hậu kiểm trên `test 1",
+        ". KẾT QUẢ MỚI ROUND 5 — KIỂM ĐỊNH TIÊN NGHIỆM MÙ (BLIND PROSPECTIVE HOLDOUTS) & ĐỘ TRỄ ĐỒNG NHẤT 1 GPU  > **Giao thức tiền đăng ký tuyệt",
+        "HOLDOUTS) & ĐỘ TRỄ ĐỒNG NHẤT 1 GPU  > **Giao thức tiền đăng ký tuyệt đối:** Khóa toàn bộ trọng số `C1`, `G4 OODGate_1pct`, prompt 6-",
+        "7`** (`28 TP, 1 FP, 33 TN, 18 FN`).  | Chính sách tiền đăng ký (`PhishPLENS = 755`) | `TP` | `FP` | `TN` | `FN` | Row FPR | Cl-FPR ("
+      ],
+      "hits_word_docx": [],
+      "hits_fig_script": [
+        "array, np.ndarray, str]]:     \"\"\"Compute exact 12 pre-registered policies from round5_prospective_protocol_lock.json (+ 3 diagnostic 0",
+        "(p1 > 0.5).astype(int)      return {         # 12 Pre-Registered Policies (exact names from round5_prospective_protocol_lock.json)",
+        "ondary Diagnostics (clearly tagged; not in the 12 pre-registered set)         \"Diag_C1_at_0.5\": (c1_050, qv, \"secondary_diagnostic\"),",
+        "tios\": [1.0, 1.12]})      # Panel (a): PhishPLENS pre-registered policies (Row-FPR, Recall, Macro-F1)     pol = plens_res[\"policies\"]"
+      ]
+    },
+    {
+      "id": "C06",
+      "risk_label": "Gọi PhishPLENS là '755 real university .eml' và PhishVal là '2,000 English emails'",
+      "patterns": [
+        "755.*real university",
+        "2,000.*English emails",
+        "2\\.000.*email thật"
+      ],
+      "evidence_table": "D01 & S03 (PhishPLENS = 495 university + 149 private + 111 crafted ham; PhishVal = 1.900 mẫu sinh từ 52 khuôn + 100 liên lạc gốc gồm email và SMS)",
+      "denominator_threshold": "PhishPLENS n=755 (vs 787 mô tả Zenodo); PhishVal n=2,000 (1,900 generated + 100 original email/SMS)",
+      "status_tag": "Kiểm kê trực tiếp từ tệp nguồn",
+      "action": "Sửa mô tả nguồn ở mọi nơi (abstract, bảng, hình, Word): tách rõ 495 university / 149 private / 111 crafted (PhishPLENS) và 1.900 mẫu sinh + 100 mẫu gốc email/SMS (PhishVal v3), kèm ghi chú chênh lệch 32 thư private.",
+      "hits_blueprint": [
+        "oldouts published in Oct–Nov 2026 (`PhishPLENS`, `755` real university `.eml` emails across `600` clusters; `PhishVal v3`, `2,000` English e",
+        "ml` emails across `600` clusters; `PhishVal v3`, `2,000` English emails; `0` exact SHA-256 overlap with `134,853` reference rows). > > On the"
+      ],
+      "hits_round5_ctx": [],
+      "hits_word_docx": [],
+      "hits_fig_script": []
+    },
+    {
+      "id": "C07",
+      "risk_label": "Gọi độ trễ 71.69 ms / 99.74 ms là 'end-to-end measured directly' (và Word cũ vẫn ghi 19.84 ms)",
+      "patterns": [
+        "71\\.7\\s*ms",
+        "71\\.69",
+        "19\\.84\\s*ms",
+        "true 1,000-email E2E"
+      ],
+      "evidence_table": "round5_latency_homogeneous_a100_b1.json (đo riêng từng tầng trên NVIDIA L4 batch=1: C1+G4 n=1000 -> 20.10 ms, Qwen n=50 -> 5,939.8 ms, Gemma n=50 -> 8,776.2 ms; ghép 9/1000 thư mở và lấy mẫu lại XAI)",
+      "denominator_threshold": "NVIDIA L4 batch=1, tỷ lệ mở nội bộ 0.9% (9/1,000); không ngoại suy p99 sang PhishPLENS (10.6%) hay PhishVal (8.4%)",
+      "status_tag": "Đo từng tầng + ước tính ghép chuỗi",
+      "action": "Sửa thành 'ước tính ghép từ phép đo từng thành phần cùng máy NVIDIA L4 (batch=1) ở tỷ lệ chuyển 0,9%'; xóa con số cũ 19,84 ms trong Word và bổ sung cảnh báo không ngoại suy p99 cho miền có tỷ lệ mở 8,4%–10,6%.",
+      "hits_blueprint": [
+        "/ `8,776 ms` Gemma-4 open adjudication, yielding `71.7 ms` (Qwen) and `99.7 ms` (Gemma-4) end-to-end 1,000-email mean latency w",
+        "y-Only** (`9/1,000` open = `0.9%`) | `1,000` | **`71.69`** | `548.85` | `18.35` | `35.41` | **`59.04`** | `8,122.70` | | **E2"
+      ],
+      "hits_round5_ctx": [
+        "phân loại / `108.1 ms` kèm XAI), trung bình thực `71.7 ms` (Qwen) / `99.7 ms` (Gemma-4), dù mỗi ca mở cổng đơn lẻ tốn `5.94 s`",
+        "Qwen` Classify-Only** (`0.9%` esc) | `1,000` | **`71.69`** | `18.35` | `35.41` | **`59.04`** | `8,122.70` | | **E2E `Qwen` +"
+      ],
+      "hits_word_docx": [
+        "236 (2.11%) OODGate_1pct + PlattReplace | 1.17% | 19.84 ms (72.5x) | 0.9838 (181) | p=0.013 | 0.9911 | 0.9865 | 0.7727 | 190 (1."
+      ],
+      "hits_fig_script": []
+    },
+    {
+      "id": "C08",
+      "risk_label": "Tuyên bố 'zero-leakage proof' / 'đã loại trừ mọi rò rỉ dữ liệu'",
+      "patterns": [
+        "zero-leakage proof",
+        "complete 5-role zero-leakage",
+        "chống rò rỉ",
+        "134,853"
+      ],
+      "evidence_table": "D02 (10.035/11.202 tách khỏi 5 vai trò theo cụm; Round 5 thiếu body_sha256 của 11.202, Round 6 đã vá cục bộ; train/val_dev/val_cal_c1 chỉ kiểm trên Colab)",
+      "denominator_threshold": "5 vai trò = 123.651 + unseen = 11.202 => 134.853 (text_sha256 + TF-IDF)",
+      "status_tag": "Hồ sơ kiểm trùng có giới hạn phạm vi",
+      "action": "Không dùng 'proof' hay 'loại trừ mọi rò rỉ'. Nêu đúng phạm vi đã kiểm theo cụm, text_sha256, body_sha256 và TF-IDF cosine, kèm bảng phần đã vá cục bộ và phần nằm trên môi trường Colab.",
+      "hits_blueprint": [
+        "76`), 5 cluster-disjoint roles, **complete 5-role zero-leakage proof** (`unseen_8llm_ham` & `masked_8llm_zeroshot` have `0` overlap with `",
+        "(`400k+ -> 233,676`), 5 cluster-disjoint roles, **complete 5-role zero-leakage proof** (`unseen_8llm_ham` & `masked_8llm_zeroshot` have `0` overlap",
+        "` English emails; `0` exact SHA-256 overlap with `134,853` reference rows). > > On the `149` commonly valid escalated internal",
+        "cl)**. - **External Holdout Zero-Overlap vs ALL `134,853` V2.5.1 + unseen rows:**   - `PhishPLENS` (`755`): `0` exact `text_sh"
+      ],
+      "hits_round5_ctx": [
+        "y & Significance)*      2. *Độ chặt phương pháp & Chống rò rỉ dữ liệu (Methodological Rigor & Leakage Control)*      3. *Chất lượng",
+        "**Main Body (§1–§7):** `C4` (làm sạch & kiểm toán chống rò rỉ 5 vai trò) → `C1` (Stage-1 zero-metadata dual-view encoder) → `C2` (k",
+        "(`2,000` EN), **`0` trùng SHA-256** với toàn bộ `134,853` dòng V2.5+unseen. | **ĐÃ VÁ XONG** | | **2** | **Độ trễ là ước lượng",
+        "xternal Prospective Holdout đối soát với toàn bộ `134,853` dòng (`Track A 5 roles + unseen`):**     1. **`PhishPLENS` (`10.5281"
+      ],
+      "hits_word_docx": [
+        "nhật số liệu xác minh ngày 11/12/2026 | Hợp đồng chống rò rỉ V2.5.1 1. Tóm tắt kiến trúc & Mức độ hoàn thành (C1–C5) Hệ thống triể"
+      ],
+      "hits_fig_script": []
+    },
+    {
+      "id": "C09",
+      "risk_label": "Khẳng định M3 vượt trội trên thư không URL (naturally_urlless)",
+      "patterns": [
+        "URL-less.*96\\.93%",
+        "naturally_urlless",
+        "không chứa URL",
+        "0\\.9693"
+      ],
+      "evidence_table": "m2b_vs_m3_paired_bootstrap.json & phase2c (651 thư dương không URL: M3 96.93% vs M2b 96.47%, Δ=+0.46 pp, KTC 95% [-0.33, +1.37], p=0.189)",
+      "denominator_threshold": "n=651 thư dương không URL trên test nội bộ",
+      "status_tag": "Không có ý nghĩa thống kê",
+      "action": "Giữ đúng kết luận âm/chưa đủ bằng chứng trên thư không URL (KTC chứa 0, p=0.189); trong Word cũ không tô đậm M3 thắng trên cột URL-less.",
+      "hits_blueprint": [
+        "trading `-4.78 pp` recall (`67.43% -> 62.65%`); `naturally_urlless` (`+0.46 pp, p=0.189`) is inconclusive; out-of-domain URL invariance"
+      ],
+      "hits_round5_ctx": [
+        "cro-F1 tại ngưỡng `val_cal_c1`. Primary endpoint `naturally_urlless` (`+0.46 pp, p = 0.189`) **không đạt ý nghĩa thống kê 5%**. - **Tổng"
+      ],
+      "hits_word_docx": [
+        ") PHÁT HIỆN EMAIL PHISHING DO LLM SINH & PHISHING KHÔNG CHỨA URL Nhóm 16 | Học máy cho Bảo mật | Cập nhật số liệu xác minh ngày 11/12/",
+        "t) | 3.04 ms | 0.9812 | 0.9983 | 0.9807 (0.97%) | 0.9693 | 2.57% | 0.9159 / 4.85% M3 WithWeak8LLM (Ref S2) | 3.01 ms | 0.9797"
+      ],
+      "hits_fig_script": []
+    },
+    {
+      "id": "C10",
+      "risk_label": "Dễ gây hiểu nhầm 'B = 5,000 x 3 seeds' là 3 lần huấn luyện độc lập",
+      "patterns": [
+        "5,000\\s*[×x]\\s*3",
+        "3 seeds",
+        "Cluster Bootstrap B=1,000"
+      ],
+      "evidence_table": "S01, S02 (bootstrap trên cùng 1 tập dự đoán từ 1 checkpoint đã huấn luyện; không có nhiều lần retrain độc lập)",
+      "denominator_threshold": "1 checkpoint C1 + 1 lần suy luận LLM mỗi tập; Round 6 dùng 50.000 lượt bootstrap (kiểm ổn định 3 seed)",
+      "status_tag": "Bất định lấy mẫu có điều kiện theo checkpoint",
+      "action": "Nêu tường minh: mọi khoảng bootstrap chỉ đo biến thiên lấy mẫu cụm có điều kiện trên checkpoint cố định, không đo độ ổn định khi huấn luyện lại mô hình.",
+      "hits_blueprint": [
+        "6282`, `+0.1928`, `p = 0.0054–0.0078` across `B = 5,000 × 3` seeds), whereas `Gemma-4-12B-it` is inconclusive (`0.7248`, `p = 0.1",
+        "P cluster) vs `1.3264` overall. - **Internal `B = 5,000 × 3 seeds` Key Comparisons:** `Qwen logit>0 − Two-Thr C1`: `ΔRow-FPR = -0",
+        "81.17%` | **`86.58%`** | `29 / 1` | — |  - **`B = 5,000 × 3 seeds` Stratified Cluster Bootstrap (`PhishPLENS`, `600` clusters):**",
+        "r) vs `1.3264` overall. - **Internal `B = 5,000 × 3 seeds` Key Comparisons:** `Qwen logit>0 − Two-Thr C1`: `ΔRow-FPR = -0.178 p"
+      ],
+      "hits_round5_ctx": [
+        "-Thr C1` 0-LLM; nâng toàn bộ bootstrap lên **`B = 5,000 × 3 seeds {42, 123, 2026}`**; xuất 2 file CSV xác minh không chứa text (`",
+        "vs **`Qwen 0.8210 (+0.1928, p = 0.0054–0.0078 ở B=5,000 × 3 seeds)`** và `Gemma 0.7248 (p = 0.1638–0.1734)`. - **So sánh replay `",
+        "248 (p = 0.1638–0.1734)`. - **So sánh replay `B = 5,000 × 3 seeds`:** `Qwen logit>0 − Two-Thr C1` giảm `-27` FP (`ΔFPR -0.178 pp,",
+        "1` | — |  - **Stratified Cluster Bootstrap (`B = 5,000 × 3 seeds {42, 123, 2026}`, `600` cụm):**   - `Qwen/Gemma Locked − C1@0.0"
+      ],
+      "hits_word_docx": [
+        "& 4 Trục Tổng Quát Hóa  Kiểm định cặp M3 vs M2b (Cluster Bootstrap B=1,000, 12,614 cụm): delta Recall@ValFPR1% = +0.50% (p=0.002). Trên tập Mask",
+        "uả phản thực Tier-2 XAI trên Qwen3.5-9B (p = 0.0, Cluster Bootstrap B=1,000). 5. Contribution 5: Input Sanitizer & Tấn Công Đối Kháng Thích Nghi"
+      ],
+      "hits_fig_script": [
+        "e] = sub_d      # Stratified Cluster Bootstrap (B=5,000 x 3 seeds)     boot_res = {}     if run_boot:         pairs = [",
+        "_d      # Stratified Cluster Bootstrap (B=5,000 x 3 seeds)     boot_res = {}     if run_boot:         pairs = [             (\"Q"
+      ]
+    },
+    {
+      "id": "W_STALE",
+      "risk_label": "Báo cáo Word 11/12/2026 lỗi thời toàn bộ phần C2 (dùng số cũ pre-Round 4D/Round 5)",
+      "patterns": [
+        "19\\.84 ms",
+        "0\\.9838 \\(181\\)",
+        "1\\.17%",
+        "DualRobustGate"
+      ],
+      "evidence_table": "Nhom16_BaoCao_Q1_Full_C1_C5_2026_12_11.docx Table 1 & Section 3 (chưa cập nhật Round 4D/Round 5/Round 6)",
+      "denominator_threshold": "Toàn bộ file Nhom16_BaoCao_Q1_Full_C1_C5_2026_12_11.docx",
+      "status_tag": "Lệch nghiêm trọng so với bằng chứng mới nhất",
+      "action": "Xây dựng lại trọn vẹn báo cáo Word đồng bộ Round 6 (`Nhom16_BaoCao_Q1_Round6_2026_12_13.docx`) thay thế các bảng C2/độ trễ cũ và gỡ toàn bộ C01–C10.",
+      "hits_blueprint": [
+        "** | `348` | `71` | **`7.94%`** | **`8.33%`** | `81.17%` | **`86.58%`** | `29 / 1` | — |  - **`B = 5,000 × 3 seeds` Stratifie"
+      ],
+      "hits_round5_ctx": [
+        "** | `348` | `71` | **`7.94%`** | **`8.33%`** | `81.17%` | **`86.58%`** | `29 / 1` | — |  - **Stratified Cluster Bootstrap (`"
+      ],
+      "hits_word_docx": [
+        "236 (2.11%) OODGate_1pct + PlattReplace | 1.17% | 19.84 ms (72.5x) | 0.9838 (181) | p=0.013 | 0.9911 | 0.9865 | 0.7727 | 190 (1.",
+        "_1pct + PlattReplace | 1.17% | 19.84 ms (72.5x) | 0.9838 (181) | p=0.013 | 0.9911 | 0.9865 | 0.7727 | 190 (1.70%) DualRobustGate (En",
+        ".7566 | 236 (2.11%) OODGate_1pct + PlattReplace | 1.17% | 19.84 ms (72.5x) | 0.9838 (181) | p=0.013 | 0.9911 | 0.9865 | 0.772",
+        "UC 0.6797 -> 0.8437, rác Enron giảm còn 22.9%) và DualRobustGate (Ent>=1.5% U OOD>=2.0%, gom 140/211 = 66.4% lỗi C1 trong 2.65% lưu lư"
+      ],
+      "hits_fig_script": []
+    }
+  ]
+}

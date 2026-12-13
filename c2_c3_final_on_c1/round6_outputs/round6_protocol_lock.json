@@ -1,0 +1,75 @@
+{
+  "schema_version": "round6_3family_asymmetric_gate_lock_v1",
+  "locked_before_gpu_inference": true,
+  "timestamp_utc": "2026-12-13T14:43:00Z",
+  "models": {
+    "primary_qwen": "Qwen/Qwen3.5-9B",
+    "cross_family_gemma": "google/gemma-4-12B-it",
+    "third_family_ministral": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+    "quantization": "bitsandbytes_nf4_4bit_bf16_double_quant"
+  },
+  "tau_closed_frozen": 0.080839,
+  "thresholds_fit_strictly_on_val_c2_dev_n3256": {
+    "symmetric_ood": {
+      "G4_1pct": 0.07666882867847398,
+      "G4_2pct": 0.04983624766367003,
+      "G4_3pct": 0.037512017233238416,
+      "G4_5pct": 0.029257534188487297
+    },
+    "asymmetric_positive_side": {
+      "Asym_Pos10": 0.05176074161214591,
+      "Asym_Pos20": 0.030587740113411928,
+      "Asym_Pos30": 0.024408885227723488,
+      "Asym_Pos50": 0.01443067831175974
+    }
+  },
+  "queue_summary": {
+    "val_dev_g1": {
+      "n_total": 3256,
+      "n_union": 33,
+      "pct_union": 1.014,
+      "n_new_qwen": 0,
+      "n_new_gemma": 0,
+      "n_new_ministral": 33
+    },
+    "test": {
+      "n_total": 18575,
+      "n_union": 817,
+      "pct_union": 4.398,
+      "n_new_qwen": 401,
+      "n_new_gemma": 654,
+      "n_new_ministral": 817
+    },
+    "unseen": {
+      "n_total": 11202,
+      "n_union": 507,
+      "pct_union": 4.526,
+      "n_new_qwen": 137,
+      "n_new_gemma": 253,
+      "n_new_ministral": 507
+    },
+    "phishplens": {
+      "n_total": 755,
+      "n_union": 247,
+      "pct_union": 32.715,
+      "n_new_qwen": 167,
+      "n_new_gemma": 167,
+      "n_new_ministral": 247
+    },
+    "phishval": {
+      "n_total": 2000,
+      "n_union": 341,
+      "pct_union": 17.05,
+      "n_new_qwen": 173,
+      "n_new_gemma": 173,
+      "n_new_ministral": 341
+    }
+  },
+  "queue_sha256": {
+    "qwen_delta": "99f2ebfdaac1717267c664a7a864c4cd41075d3e731aa9bdf8c01b217fda8f40",
+    "gemma_delta": "00740fd0771babbf15a090b1ddfe494e5688ca5462504b2539041773bcf8cb40",
+    "ministral_full": "e3ab2a660d642bde6e249bd08fa1a30addc91c3feaa689e8db0ace7a4f839bd3",
+    "latency50": "e1a849ef4c869ca63dd38f069f6520a002df9b38423751a4e7806b007687d3fe"
+  },
+  "lock_content_sha256": "c991489470383a92338c483d64799636f968fe8ed457f6c25dbe59e21c51f9a0"
+}

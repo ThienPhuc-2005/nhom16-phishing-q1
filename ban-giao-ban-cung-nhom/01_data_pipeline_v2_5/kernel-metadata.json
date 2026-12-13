@@ -1,0 +1,19 @@
+{
+  "id": "thienphucnguyenvan/phishing-q1-data-audit-and-leakage-free-splits",
+  "title": "Phishing Q1 Data Audit and Leakage-Free Splits",
+  "code_file": "phishing-q1-data-pipeline.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": "false",
+  "enable_gpu": "false",
+  "enable_tpu": "false",
+  "enable_internet": "false",
+  "dataset_sources": [
+    "thienphucnguyenvan/legacy-multi-source-phishing-email-dataset",
+    "thienphucnguyenvan/anti-pluto-multi-llm-phishing-email-corpus",
+    "thienphucnguyenvan/phishfuzzer-machine-wars-email-dataset-2026"
+  ],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}

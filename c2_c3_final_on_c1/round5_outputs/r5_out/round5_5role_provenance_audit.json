@@ -1,0 +1,118 @@
+{
+  "schema_version": "round5_5role_provenance_audit_v1",
+  "track_a_5role_counts": {
+    "train": {
+      "n_rows": 74646,
+      "n_clusters": 49855
+    },
+    "val_dev": {
+      "n_rows": 11632,
+      "n_clusters": 8402
+    },
+    "val_cal_c1": {
+      "n_rows": 11971,
+      "n_clusters": 8395
+    },
+    "val_c2_tune": {
+      "n_rows": 6827,
+      "n_clusters": 4214
+    },
+    "test": {
+      "n_rows": 18575,
+      "n_clusters": 12614
+    }
+  },
+  "unseen_8llm_ham_5role_audit": {
+    "n_rows_total": 11202,
+    "n_clusters_total": 10459,
+    "overlap_by_role": {
+      "train": {
+        "overlap_rows": 0,
+        "overlap_clusters": 0
+      },
+      "val_dev": {
+        "overlap_rows": 0,
+        "overlap_clusters": 0
+      },
+      "val_cal_c1": {
+        "overlap_rows": 0,
+        "overlap_clusters": 0
+      },
+      "val_c2_tune": {
+        "overlap_rows": 284,
+        "overlap_clusters": 192
+      },
+      "test": {
+        "overlap_rows": 883,
+        "overlap_clusters": 571
+      }
+    },
+    "n_rows_disjoint_val_and_test": 10035,
+    "n_rows_disjoint_all_5_roles": 10035,
+    "n_clusters_disjoint_all_5_roles": 9696
+  },
+  "masked_8llm_zeroshot_5role_audit": {
+    "found": true,
+    "file": "anti_pluto_masked_8llm_zeroshot_test.parquet",
+    "n_rows_total": 25252,
+    "n_clusters_total": 19623,
+    "overlap_by_role": {
+      "train": {
+        "overlap_rows": 0,
+        "overlap_clusters": 0,
+        "overlap_pos_rows": 0,
+        "overlap_neg_rows": 0
+      },
+      "val_dev": {
+        "overlap_rows": 0,
+        "overlap_clusters": 0,
+        "overlap_pos_rows": 0,
+        "overlap_neg_rows": 0
+      },
+      "val_cal_c1": {
+        "overlap_rows": 0,
+        "overlap_clusters": 0,
+        "overlap_pos_rows": 0,
+        "overlap_neg_rows": 0
+      },
+      "val_c2_tune": {
+        "overlap_rows": 396,
+        "overlap_clusters": 241,
+        "overlap_pos_rows": 112,
+        "overlap_neg_rows": 284
+      },
+      "test": {
+        "overlap_rows": 1208,
+        "overlap_clusters": 722,
+        "overlap_pos_rows": 325,
+        "overlap_neg_rows": 883
+      }
+    },
+    "n_rows_disjoint_all_5_roles": 23648,
+    "n_clusters_disjoint_all_5_roles": 18660
+  },
+  "external_holdout_zero_overlap_audit": {
+    "PhishPLENS": {
+      "name": "PhishPLENS",
+      "n_rows": 755,
+      "n_ref_v25_plus_unseen_rows": 134853,
+      "exact_text_sha256_overlap": 0,
+      "exact_body_sha256_overlap": 0,
+      "max_tfidf_cosine_observed": 1.0,
+      "p99_tfidf_cosine_observed": 0.7361,
+      "n_rows_cos_ge_085": 1,
+      "n_rows_cos_ge_070": 11
+    },
+    "PhishVal_v3": {
+      "name": "PhishVal_v3",
+      "n_rows": 2000,
+      "n_ref_v25_plus_unseen_rows": 134853,
+      "exact_text_sha256_overlap": 0,
+      "exact_body_sha256_overlap": 0,
+      "max_tfidf_cosine_observed": 0.479,
+      "p99_tfidf_cosine_observed": 0.4328,
+      "n_rows_cos_ge_085": 0,
+      "n_rows_cos_ge_070": 0
+    }
+  }
+}

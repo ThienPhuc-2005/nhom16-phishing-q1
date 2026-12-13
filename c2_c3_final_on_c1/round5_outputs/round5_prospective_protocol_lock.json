@@ -1,0 +1,85 @@
+{
+  "schema_version": "round5_prospective_protocol_lock_v1",
+  "locked_before_any_holdout_inference": true,
+  "timestamp_utc": "2026-12-13T03:12:36Z",
+  "frozen_artifacts": {
+    "c1_track_a_best_pt_sha256": "93a8eb7deae93e10fef791d2feeaeaf5d09d886fe4ffd160b1fea7405c1520a1",
+    "phase0_dev_gate_model_pkl_sha256": "f0ddf5a8918eb8d99b667c2be40fa7508e05cccfb074ceb56c10c15f0385a8d2",
+    "prompt_sha256": "8425bd2c6137a8d04e70111881905c7647682f8a94408036458780052371d2dc",
+    "sanitizer_module_sha256": "c14d0c6309385663148ed03d9a486abaa3657c26c95acd0a6c9ab2b5d3d73c66"
+  },
+  "frozen_parameters": {
+    "gate_name": "OODGate_1pct",
+    "tau_ood1_dev": 0.07666882867847398,
+    "gate_tie_rule": "score >= tau",
+    "tau_c1_cluster_cp95": 0.07240966707468033,
+    "tau_sys_cluster_cp95": 0.08083929121494293,
+    "tau_c1_val_cal_c1_emp1pct": 0.231081,
+    "qwen_model_id": "Qwen/Qwen3.5-9B",
+    "qwen_precision": "nf4_4bit",
+    "qwen_platt_a": 0.029659044077258574,
+    "qwen_platt_b": 0.3307117780943081,
+    "gemma_model_id": "google/gemma-4-12B-it",
+    "gemma_precision": "nf4_4bit",
+    "gemma_platt_a": 0.007816792384993708,
+    "gemma_platt_b": 0.33875400257087923,
+    "fallback_rule": "s2_valid = ran & json_ok & logit_hit & isfinite(logit_diff) & ~refusal; if g==1 & ~s2_valid -> score = p1"
+  },
+  "pre_registered_policies": [
+    "C1_at_0.072410",
+    "C1_at_0.080839",
+    "C1_at_0.231081",
+    "Rule_A_open_to_1_closed081",
+    "Qwen_Locked_Platt33_shared081",
+    "Gemma_Locked_Platt33_shared081",
+    "TwoThr_C1_closed081_open05",
+    "Decoupled_Qwen_closed081_logit0",
+    "Decoupled_Gemma_closed081_logit0",
+    "TwoThr_C1_closed231_open05",
+    "Decoupled_Qwen_closed231_logit0",
+    "Decoupled_Gemma_closed231_logit0"
+  ],
+  "holdouts_locked": {
+    "primary_real_world_PhishPLENS": {
+      "n_rows": 755,
+      "n_clusters": 600,
+      "n_pos": 377,
+      "n_neg": 378,
+      "orig_class_3way": {
+        "phishing": 377,
+        "ham": 246,
+        "spam": 132
+      },
+      "lang_bucket": {
+        "pl": 461,
+        "en": 274,
+        "other": 20
+      },
+      "source_subset": {
+        "university": 495,
+        "private": 149,
+        "crafted": 111
+      },
+      "n_naturally_urlless_pos": 132,
+      "local_sha256_overlap_val_test_unseen": 0,
+      "parquet_sha256": "7d5051452014ab158596f967b5424f1e5cc74ae221ceeda87818030ccc5d0fa9"
+    },
+    "secondary_structured_PhishVal_v3": {
+      "n_rows": 2000,
+      "n_clusters": 72,
+      "n_pos": 1000,
+      "n_neg": 1000,
+      "source_category": {
+        "generated_v3": 1900,
+        "original_v1": 100
+      },
+      "original_v1_pos": 23,
+      "original_v1_neg": 77,
+      "original_v1_clusters": 20,
+      "generated_v3_templates": 52,
+      "local_sha256_overlap_val_test_unseen": 0,
+      "parquet_sha256": "d8098bb992a65d008e880ebeef14996de992518ea947bf91f6045cf670f5046f"
+    }
+  },
+  "lock_content_sha256": "a68fa62ec14a0dc37e83aac5a34bfb900c2d8962fdaa5d604f9acd4557eeec6e"
+}

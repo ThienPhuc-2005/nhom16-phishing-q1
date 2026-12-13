@@ -1,0 +1,41 @@
+{
+  "generated_utc": "2026-12-13T13:18:21Z",
+  "files": {
+    "data/internal_18575_minimal.csv": {
+      "bytes": 1468101,
+      "sha256": "5086e9cd57c14b963abd7c32965aee18b077fefd7de2cce420509a040b940908"
+    },
+    "data/phishplens_755_minimal.csv": {
+      "bytes": 55937,
+      "sha256": "c35ed9ab188cabfe255f391596fa162bf64ad1d22326c5cb5c2ca80ab7d08cfe"
+    },
+    "data/phishval_2000_minimal.csv": {
+      "bytes": 131998,
+      "sha256": "863473b768902522d99ecff2a6ef3b5c6d891085b72007e279bd4be362853c9a"
+    },
+    "data/unseen_8llm_10035_minimal.csv": {
+      "bytes": 661624,
+      "sha256": "355e10fa8e7052a5b0d7fe74e56d147ad59213df41b928d8ddcad3c06b58af34"
+    },
+    "data/x04_ephishllm_2000_minimal.csv": {
+      "bytes": 114520,
+      "sha256": "ebe33a691b47c5109cf30fbfba636bb1934b0e0b1e864f96a1b1cefb8b4e89e3"
+    },
+    "DATA_RIGHTS_AND_PRIVACY.md": {
+      "bytes": 2133,
+      "sha256": "78bd3f96d517b91b59ab90955e96e05bed9d07611d77ae62ce6931640c9d458b"
+    },
+    "frozen_params.json": {
+      "bytes": 4350,
+      "sha256": "961bf854f5b4a577f2a7208eecdedba51509434d3235d46868334a79bac5b873"
+    },
+    "README.md": {
+      "bytes": 1765,
+      "sha256": "166a13ed8fec4bfe01cfcba68d7a37664df872d298e655dd3ce3438affd62245"
+    },
+    "reproduce_all.py": {
+      "bytes": 8822,
+      "sha256": "f9aed44fa8af694011ea210091c4b5a8dba5aa62dd7cb7618fafc6fa69e06b0f"
+    }
+  }
+}

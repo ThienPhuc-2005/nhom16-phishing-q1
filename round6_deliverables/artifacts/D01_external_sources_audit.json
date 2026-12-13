@@ -1,0 +1,486 @@
+{
+  "task_id": "D01",
+  "generated_utc": "2026-12-13T11:12:01Z",
+  "phishplens": {
+    "zenodo_record": "https://zenodo.org/records/23579138",
+    "version": "v1.0 (Oct 2026)",
+    "zip_file": "PhishPLENS.zip",
+    "zip_bytes": 13148767,
+    "zip_md5": "fb52a20ae6de88d8fd0487874977bfc3",
+    "zip_md5_matches_zenodo_published": true,
+    "zip_sha256": "0074fea6e653a280ba826e4a1b635687b96ec3bfd0d9294fe60e20a0d6e9f83e",
+    "zip_crc_ok": true,
+    "zip_eml_count": 755,
+    "zip_csv_row_counts": {
+      "crafted/labels_crafted.csv": 111,
+      "private/labels_private.csv": 149,
+      "university/labels_university.csv": 495
+    },
+    "zenodo_description_claimed_total": 787,
+    "zenodo_description_breakdown": {
+      "university": 495,
+      "private": 181,
+      "crafted": 111
+    },
+    "observed_zip_total": 755,
+    "observed_subset_counts": {
+      "university": 495,
+      "private": 149,
+      "crafted": 111
+    },
+    "discrepancy_private_count": 32,
+    "discrepancy_policy": "Giữ nguyên mẫu số quan sát 755 (495 university, 149 private, 111 crafted); không suy diễn hay cộng 32 thư thiếu vào mẫu số.",
+    "class_3way_counts": {
+      "phishing": 377,
+      "ham": 246,
+      "spam": 132
+    },
+    "binary_label_counts": {
+      "pos_phishing": 377,
+      "neg_ham_plus_spam": 378
+    },
+    "subset_x_class_breakdown": [
+      {
+        "source_subset": "crafted",
+        "orig_class_3way": "ham",
+        "label": 0,
+        "count": 111
+      },
+      {
+        "source_subset": "private",
+        "orig_class_3way": "ham",
+        "label": 0,
+        "count": 56
+      },
+      {
+        "source_subset": "private",
+        "orig_class_3way": "phishing",
+        "label": 1,
+        "count": 43
+      },
+      {
+        "source_subset": "private",
+        "orig_class_3way": "spam",
+        "label": 0,
+        "count": 50
+      },
+      {
+        "source_subset": "university",
+        "orig_class_3way": "ham",
+        "label": 0,
+        "count": 79
+      },
+      {
+        "source_subset": "university",
+        "orig_class_3way": "phishing",
+        "label": 1,
+        "count": 334
+      },
+      {
+        "source_subset": "university",
+        "orig_class_3way": "spam",
+        "label": 0,
+        "count": 82
+      }
+    ],
+    "lang_bucket_counts": {
+      "pl": 461,
+      "en": 274,
+      "other": 20
+    },
+    "cluster_purity": {
+      "total_clusters": 600,
+      "pure_neg_clusters": 288,
+      "pure_neg_rows": 363,
+      "pure_pos_clusters": 299,
+      "pure_pos_rows": 358,
+      "mixed_clusters": 13,
+      "mixed_rows": 34,
+      "mixed_pos_rows": 19,
+      "mixed_neg_rows": 15
+    },
+    "duplicate_text_sha256_rows": 40,
+    "text_sha256_label_conflict_pairs": [
+      {
+        "text_sha256": "649318113170f37498107aa53c94f673b497559cd7dfa64bda59fa57a2ce37e9",
+        "rows": [
+          {
+            "row_id": 718,
+            "source_subset": "university",
+            "orig_file": "university/EN/459.eml",
+            "orig_class_3way": "phishing",
+            "label": 1,
+            "cluster_group_id": "plens_00575",
+            "char_len": 381,
+            "gate_open": 0,
+            "prob_phish_cal": 0.016560296372476982
+          },
+          {
+            "row_id": 742,
+            "source_subset": "university",
+            "orig_file": "university/EN/483.eml",
+            "orig_class_3way": "spam",
+            "label": 0,
+            "cluster_group_id": "plens_00575",
+            "char_len": 381,
+            "gate_open": 0,
+            "prob_phish_cal": 0.016560296372476982
+          }
+        ],
+        "raw_bytes_equal": false,
+        "raw_byte_lens": [
+          15177,
+          14755
+        ],
+        "subject_equal": false,
+        "from_equal": true,
+        "date_equal": true,
+        "mime_parts_comparison": [
+          {
+            "part_idx": 0,
+            "types": [
+              "text/html",
+              "text/html"
+            ],
+            "exact_equal": false,
+            "char_lens": [
+              14177,
+              14150
+            ]
+          }
+        ]
+      },
+      {
+        "text_sha256": "b6384319312de560a87676235b9b29e2077ffa95848e88fcfbfa2e92365c34f3",
+        "rows": [
+          {
+            "row_id": 220,
+            "source_subset": "private",
+            "orig_file": "private/EN/110.eml",
+            "orig_class_3way": "spam",
+            "label": 0,
+            "cluster_group_id": "plens_00154",
+            "char_len": 2629,
+            "gate_open": 0,
+            "prob_phish_cal": 0.02024857380044713
+          },
+          {
+            "row_id": 251,
+            "source_subset": "private",
+            "orig_file": "private/EN/141.eml",
+            "orig_class_3way": "phishing",
+            "label": 1,
+            "cluster_group_id": "plens_00154",
+            "char_len": 2629,
+            "gate_open": 0,
+            "prob_phish_cal": 0.02024857380044713
+          }
+        ],
+        "raw_bytes_equal": false,
+        "raw_byte_lens": [
+          6844,
+          6850
+        ],
+        "subject_equal": true,
+        "from_equal": false,
+        "date_equal": false,
+        "mime_parts_comparison": [
+          {
+            "part_idx": 0,
+            "types": [
+              "text/plain",
+              "text/plain"
+            ],
+            "exact_equal": true,
+            "char_lens": [
+              2631,
+              2631
+            ]
+          },
+          {
+            "part_idx": 1,
+            "types": [
+              "text/html",
+              "text/html"
+            ],
+            "exact_equal": false,
+            "char_lens": [
+              2956,
+              3073
+            ]
+          }
+        ]
+      },
+      {
+        "text_sha256": "cf31110686578ced82a8047b54e4b2ab6def613ee1fa80735faf3664554f29a9",
+        "rows": [
+          {
+            "row_id": 176,
+            "source_subset": "private",
+            "orig_file": "private/EN/066.eml",
+            "orig_class_3way": "spam",
+            "label": 0,
+            "cluster_group_id": "plens_00113",
+            "char_len": 505,
+            "gate_open": 0,
+            "prob_phish_cal": 0.01709410103830571
+          },
+          {
+            "row_id": 221,
+            "source_subset": "private",
+            "orig_file": "private/EN/111.eml",
+            "orig_class_3way": "phishing",
+            "label": 1,
+            "cluster_group_id": "plens_00113",
+            "char_len": 505,
+            "gate_open": 0,
+            "prob_phish_cal": 0.01709410103830571
+          }
+        ],
+        "raw_bytes_equal": false,
+        "raw_byte_lens": [
+          2739,
+          2707
+        ],
+        "subject_equal": true,
+        "from_equal": true,
+        "date_equal": false,
+        "mime_parts_comparison": [
+          {
+            "part_idx": 0,
+            "types": [
+              "text/html",
+              "text/html"
+            ],
+            "exact_equal": false,
+            "char_lens": [
+              945,
+              945
+            ]
+          }
+        ]
+      }
+    ],
+    "body_sha256_label_conflict_groups": [
+      {
+        "body_sha256": "5148d30cedf6e90753b82b52835c2aaebfc57bf0f955b26a903aaf11943d2988",
+        "n_rows": 7,
+        "rows": [
+          {
+            "row_id": 120,
+            "source_subset": "private",
+            "orig_file": "private/PL/010.eml",
+            "orig_class_3way": "phishing",
+            "label": 1,
+            "cluster_group_id": "plens_00069"
+          },
+          {
+            "row_id": 123,
+            "source_subset": "private",
+            "orig_file": "private/PL/013.eml",
+            "orig_class_3way": "phishing",
+            "label": 1,
+            "cluster_group_id": "plens_00069"
+          },
+          {
+            "row_id": 127,
+            "source_subset": "private",
+            "orig_file": "private/PL/017.eml",
+            "orig_class_3way": "phishing",
+            "label": 1,
+            "cluster_group_id": "plens_00069"
+          },
+          {
+            "row_id": 128,
+            "source_subset": "private",
+            "orig_file": "private/PL/018.eml",
+            "orig_class_3way": "phishing",
+            "label": 1,
+            "cluster_group_id": "plens_00069"
+          },
+          {
+            "row_id": 132,
+            "source_subset": "private",
+            "orig_file": "private/PL/022.eml",
+            "orig_class_3way": "phishing",
+            "label": 1,
+            "cluster_group_id": "plens_00069"
+          },
+          {
+            "row_id": 154,
+            "source_subset": "private",
+            "orig_file": "private/PL/044.eml",
+            "orig_class_3way": "spam",
+            "label": 0,
+            "cluster_group_id": "plens_00069"
+          },
+          {
+            "row_id": 161,
+            "source_subset": "private",
+            "orig_file": "private/PL/051.eml",
+            "orig_class_3way": "spam",
+            "label": 0,
+            "cluster_group_id": "plens_00069"
+          }
+        ]
+      },
+      {
+        "body_sha256": "9cc1c5297d0eff6bb8ee73826eca125289477a02634dafcfa9245a35fb658e65",
+        "n_rows": 2,
+        "rows": [
+          {
+            "row_id": 718,
+            "source_subset": "university",
+            "orig_file": "university/EN/459.eml",
+            "orig_class_3way": "phishing",
+            "label": 1,
+            "cluster_group_id": "plens_00575"
+          },
+          {
+            "row_id": 742,
+            "source_subset": "university",
+            "orig_file": "university/EN/483.eml",
+            "orig_class_3way": "spam",
+            "label": 0,
+            "cluster_group_id": "plens_00575"
+          }
+        ]
+      },
+      {
+        "body_sha256": "b6384319312de560a87676235b9b29e2077ffa95848e88fcfbfa2e92365c34f3",
+        "n_rows": 2,
+        "rows": [
+          {
+            "row_id": 220,
+            "source_subset": "private",
+            "orig_file": "private/EN/110.eml",
+            "orig_class_3way": "spam",
+            "label": 0,
+            "cluster_group_id": "plens_00154"
+          },
+          {
+            "row_id": 251,
+            "source_subset": "private",
+            "orig_file": "private/EN/141.eml",
+            "orig_class_3way": "phishing",
+            "label": 1,
+            "cluster_group_id": "plens_00154"
+          }
+        ]
+      },
+      {
+        "body_sha256": "e258b23c9463403e77046929fe9dbd5e8f0ccd29ba67b55bbc14b5e5ae03ecd0",
+        "n_rows": 2,
+        "rows": [
+          {
+            "row_id": 176,
+            "source_subset": "private",
+            "orig_file": "private/EN/066.eml",
+            "orig_class_3way": "spam",
+            "label": 0,
+            "cluster_group_id": "plens_00113"
+          },
+          {
+            "row_id": 221,
+            "source_subset": "private",
+            "orig_file": "private/EN/111.eml",
+            "orig_class_3way": "phishing",
+            "label": 1,
+            "cluster_group_id": "plens_00113"
+          }
+        ]
+      }
+    ],
+    "parquet_sha256": "6fbcb067e4da2940b431d8377b550686c68c3e6f5bf691e9cbfaf06edfabf528"
+  },
+  "phishval_v3": {
+    "zenodo_record": "https://zenodo.org/records/23954793",
+    "version": "v3 (Nov 2026)",
+    "files": {
+      "Phishing_validation_emails_v3.csv": {
+        "bytes": 378741,
+        "md5": "7047687b5a0040907f40b8728cfd3d68",
+        "sha256": "d09536161bc6d0e94c98f6c9bb24c0c2898ba94bf28eed8f89367297276eb320"
+      },
+      "phishing_v3_metadata.csv": {
+        "bytes": 119412,
+        "md5": "3b79f7817d7f9f631032689c506b3414",
+        "sha256": "f1c10cd1dce580c7877ca450a2069007c561781b8d408da07ccd756f07a16732"
+      }
+    },
+    "observed_total": 2000,
+    "binary_label_counts": {
+      "pos_phishing": 1000,
+      "neg_safe": 1000
+    },
+    "source_category_x_label": [
+      {
+        "source_category": "generated_v3",
+        "label": 0,
+        "count": 923
+      },
+      {
+        "source_category": "generated_v3",
+        "label": 1,
+        "count": 977
+      },
+      {
+        "source_category": "original_v1",
+        "label": 0,
+        "count": 77
+      },
+      {
+        "source_category": "original_v1",
+        "label": 1,
+        "count": 23
+      }
+    ],
+    "clusters_by_category": {
+      "generated_v3": 52,
+      "original_v1": 20
+    },
+    "generated_v3_unique_templates": 52,
+    "original_v1_profile": {
+      "n_rows": 100,
+      "n_pos": 23,
+      "n_neg": 77,
+      "n_clusters": 20,
+      "median_char_len": 95.0,
+      "p25_char_len": 78.0,
+      "p75_char_len": 101.0,
+      "min_char_len": 68,
+      "max_char_len": 103,
+      "short_lt_160_chars": 100
+    },
+    "zenodo_composition_note": "1.900 văn bản sinh từ 52 khuôn mẫu (generated_v3) + 100 liên lạc gốc (original_v1) tổng hợp từ lịch sử email và SMS theo hồ sơ Zenodo v3; không gọi cả 2.000 mẫu là email hộp thư thật.",
+    "metadata_has_url_breakdown": [
+      {
+        "source_category": "generated_v3",
+        "has_url": "no",
+        "count": 899
+      },
+      {
+        "source_category": "generated_v3",
+        "has_url": "yes",
+        "count": 1001
+      },
+      {
+        "source_category": "original_v1",
+        "has_url": "NA",
+        "count": 100
+      }
+    ],
+    "cluster_purity": {
+      "total_clusters": 72,
+      "pure_neg_clusters": 36,
+      "pure_neg_rows": 1000,
+      "pure_pos_clusters": 36,
+      "pure_pos_rows": 1000,
+      "mixed_clusters": 0,
+      "mixed_rows": 0,
+      "mixed_pos_rows": 0,
+      "mixed_neg_rows": 0
+    },
+    "parquet_sha256": "9ecfe43f79b0405c93721b5b1aacbc3ba9d7962fc1866d7bbf14990196959bac"
+  }
+}

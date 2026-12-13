@@ -1,0 +1,2975 @@
+
+===== PAGE 1/40 =====
+2026-12-10
+How Fast Should a Model Commit to
+Supervision? Training Reasoning Models on
+the 𝐽𝑄Loss Continuum
+Chu-Cheng Lin1 and Eugene Ie1
+1Google
+The standard recipe for training reasoning models — SFT on rationale annotations followed by RLVR —
+relies on rationale annotations being available and clean. When no annotated rationales exist, SFT cannot
+start at all, and when the model is too unaligned, RLVR alone stalls at cold start; when annotations are
+weak, SFT memorizes the errors. Using the Tsallis 𝑞-logarithm, we define a loss family 𝐽𝑄that interpolates
+between RLVR (at 𝑞=0, the exploitation pole) and the log-marginal-likelihood over latent trajectories (at
+𝑞=1, the density-estimation pole). The standard pipeline corresponds to a stepwise 𝑞=1 →𝑞=0 schedule,
+and intermediate 𝑞enables training in regimes where the two-step pipeline cannot apply. All members
+share the same gradient direction, differing only by a per-instance amplification 𝑃−𝑞
+𝜽
+that reweights each
+instance independently of the learning rate. Under gradient flow analysis, we show that the exploitation
+pole requires Ω(1/𝑝0) time to escape cold start but is robust to label noise, while the density-estimation
+pole escapes in Θ(︁log(1/𝑝0))︁but memorizes label noise. This separation explains why SFT (𝑞=1) precedes
+RLVR (𝑞=0) in the standard pipeline. We further derive two Monte Carlo estimators that directly optimize
+fixed-𝑞on the 𝐽𝑄continuum, without annotated rationales or external verifiers: Gradient-Amplified RL
+(GARL) and Posterior-Attenuated Fine-Tuning (PAFT), with shared bias 𝑂(︁
+𝑞/𝑀𝑃𝑞
+𝜽
+)︁but different variance and
+stability properties. On FinQA, HotPotQA, and MuSiQue, GARL at sufficiently high 𝑞escapes cold start
+where GRPO fails entirely under Qwen 3 and Gemma 4 architectures. Without task prompts, cold-start
+GARL on Qwen 3 0.6B also matches or exceeds prompted GRPO with reshaped reward on majority vote
+and best-of-𝑘on all three benchmarks.
+1. Introduction
+The standard recipe for adapting reasoning models is supervised fine-tuning (SFT) on annotated
+rationales followed by reinforcement learning from verifiable rewards (RLVR) (Chu et al., 2025;
+DeepSeek-AI, 2025; Ouyang et al., 2022; Shao et al., 2024). Yet two questions about it lack a unifying
+theoretical account: why this specific ordering and why RLVR alone stalls at cold start (when initial 𝑃𝜽
+is near zero). For the latter, Rao–Blackwellized variants of RL algorithms (Zhou et al., 2026) ensure
+non-zero gradients but, as we show, reduce variance without accelerating escape.
+We provide such an account under exact-match supervision. Using the Tsallis 𝑞-logarithm (Tsallis,
+1988), we define a loss continuum 𝐽𝑄with a scalar commitment parameter 𝑞∈[0, 1] that interpolates
+between REINFORCE-style exploitation and log-marginal-likelihood maximization. RLVR with exact-
+match reward optimizes the exploitation endpoint exactly (Proposition B.1); SFT on annotated
+rationales maximizes an evidence lower bound (ELBO; Neal and Hinton, 1998) on the log-marginal
+likelihood with the annotations as a fixed variational distribution (Proposition B.2). All members of 𝐽𝑄
+share one per-instance gradient direction, differing only by a factor 𝑃−𝑞
+𝜽(Figure 1; formal definitions
+in Section 2). This per-instance reweighting amplifies the gradient on unfamiliar (low-𝑃𝜽) instances
+when 𝑞is large — an effect no global learning rate can replicate.1
+1Adaptive and momentum optimizers such as Adam (Kingma and Ba, 2014) rescale updates per parameter or average
+Corresponding author(s): kitsing@google.com, eugeneie@google.com
+© 2026 Google. All rights reserved
+arXiv:2604.25907v4  [cs.LG]  9 Dec 2026
+
+===== PAGE 2/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+10−10
+10−8
+10−6
+10−4
+10−2
+100
+100
+102
+104
+106
+108
+1010
+109
+106.75
+104.5
+102.25
+100
+cold start
+success probability 𝑃𝜽(y∗| x∗)
+∥∇𝜽ℓ𝑞∥/ ∥∇𝜽ℓ0∥:
+gradient amplification
+over REINFORCE
+𝑞= 1 (log marginal likelihood)
+𝑞= 0.75
+𝑞= 0.5
+𝑞= 0.25
+𝑞= 0 (REINFORCE)
+Figure 1 | Commitment as gradient amplification. Here the success probability 𝑃𝜽is the exact-match
+probability of the supervised completion, marginal over rationales; ℓ𝑞= −ln𝑞𝑃𝜽is the per-example 𝐽𝑄
+loss (Equation (1)), with endpoints ℓ0 = 1 −𝑃𝜽(exploitation, the RLVR objective under exact match,
+whose gradient REINFORCE estimates) and ℓ1 = −log 𝑃𝜽(maximum likelihood). By Proposition 2.2, ℓ𝑞
+amplifies each example’s policy gradient by 𝑃−𝑞
+𝜽, most for answers the model finds unlikely: 𝑞=0 applies
+no amplification, and at 𝑞=1 the amplification 1/𝑃𝜽turns the policy gradient into the log-likelihood
+gradient. GARL applies this factor to a REINFORCE-style estimate (Section 4.1). Equivalently, relative
+to maximum likelihood (the 𝑞=1 line), ℓ𝑞attenuates the gradient by 𝑃1−𝑞
+𝜽
+. On log-log axes, the
+amplifications at different success probabilities form straight lines of slope −𝑞; these relative weights
+across examples survive adaptive optimizers, which normalize gradient magnitudes per parameter
+with a scale shared across examples. Under gradient flow from the same parameters, 𝑃𝜽also grows
+𝑃−𝑞
+𝜽times faster than under ℓ0, which sets both the cold-start escape time (Theorems 3.1 and 3.2)
+and how fast a wrong label is fitted (Proposition D.3). Shaded: 𝑃𝜽≤10−8. For the base Qwen 3 0.6B
+model without task prompts, the 32-rollout estimate of 𝑃𝜽for every prompt in the first training batch
+(64 prompts) lies between 10−36 and 10−19 on each benchmark, beyond the left edge of the plot; for
+Qwen 3 8B (16 rollouts) it lies between 10−63 and 10−32. Even at 𝑃𝜽= 10−9 (dots), 𝑞=0.75 amplifies
+the policy gradient about 5.6 million-fold and 𝑞=1 a billion-fold.
+The commitment 𝑞thus acts as a training-time counterpart of inference temperature: 𝑞decides
+which examples the gradient pulls on (Equation (2)), and 𝐽𝑄’s minimizer is the 𝑞-tempered data
+distribution (Theorem 2.1). High 𝑞enables fast cold-start escape in Θ(log(1/𝑝0)) time (Theorem 3.2)
+but memorizes label errors (Proposition D.3); low 𝑞is noise-robust but escape slows to Ω(1/𝑝0)
+(Theorem 3.1); both halves are confirmed empirically (Section 5). This explains why SFT-then-RLVR
+succeeds: SFT on annotated rationales optimizes an ELBO of 𝐽1, which carries the same inverse-
+probability amplification and so escapes cold start; switching to RLVR (𝑞=0) afterward filters noisy
+supervision. It also suggests that an intermediate 𝑞can cold-start a reasoning model under 𝐽𝑄directly,
+without SFT. Since 𝑃𝜽is intractable, we estimate ∇𝜽𝐽𝑄by two Monte Carlo factorizations with different
+stability (Section 4).
+Contributions.
+(1) The 𝐽𝑄loss family (Sections 2 to 3). 𝐽𝑄interpolates between a bounded, noise-
+robust loss at 𝑞=0 and an unbounded, mode-covering loss at 𝑞=1. Its categorical minimizer is the escort
+𝜃∗
+𝑗∝𝛼
+1/𝑞
+𝑗
+(Theorem 2.1); 𝐽𝑄also enforces a dispersion penalty across examples (Proposition C.1). The
+them over steps, not per example; they cannot substitute for 𝑃−𝑞
+𝜽.
+2
+
+===== PAGE 3/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+shared 𝑃−𝑞
+𝜽amplification separates escape speed: Ω(1/𝑝0) at 𝑞=0 vs. Θ(log 1/𝑝0) at 𝑞=1 (Theorems 3.1
+and 3.2). (2) Two gradient estimators: GARL and PAFT (Section 4). The dual factorization yields
+Gradient-Amplified RL (prior sampling, amplified by 𝑃−𝑞
+𝜽; generalizes RB-REINFORCE (𝑞=0; Zhou
+et al., 2026) and IWAE (𝑞=1; Burda et al., 2015)) and Posterior-Attenuated Fine-Tuning (posterior
+resampling, attenuated by 𝑃1−𝑞
+𝜽
+; generalizes the EM gradient update (𝑞=1; Dempster et al., 1977;
+Phan et al., 2023)). Both have bias 𝑂(𝑞/𝑀𝑃𝑞
+𝜽); GARL has lower variance, while PAFT only downweights
+gradients and, with prompted inputs at our default learning rate, degrades gradually where GARL
+collapses (Section G). (3) Empirical validation (Section 5). On FinQA, HotPotQA, and MuSiQue with
+exact-match training rewards: cold-start GARL at sufficiently high 𝑞escapes (Table 1 and Figure 4)
+where GRPO fails entirely, for Qwen 3 and Gemma 4 models, and under 20% label corruption on
+FinQA 𝑞=0.75 loses under one point where 𝑞=1 loses 6–7, the predicted dual of the escape asymmetry
+(Section 5.3). Without task prompts, cold-start GARL (𝑞=0.75, Qwen 3 0.6B) also matches or exceeds
+prompted GRPO on m@16 and p@16 on all three benchmarks, whether GRPO uses the matched
+(exact-match) reward or a reshaped one, which requires task knowledge (Section 5.4). Section G
+evaluates GARL and PAFT with task prompts.
+2. Setup and the 𝐽𝑄Loss Family
+We consider supervised conditional generation with latent reasoning trajectories: an autoregressive
+language model 𝑝𝜽with parameters 𝜽∈ℝ𝑑, trained on a dataset D of input-output pairs (x∗, y∗).
+Given input x, the model samples an unannotated latent rationale z from 𝑝𝜽(· | x) then an output
+ˆy ∼𝑝𝜽(· | x, z), inducing the marginal 𝑝𝜽(y | x) = ∑︁
+z 𝑝𝜽(z, y | x). The latent z may be a chain of
+thought (Wei et al., 2022), proof trace, program, etc.; we treat it as an operational latent mediating
+the output distribution.
+Success probability and endpoint losses.
+For each supervised example, the success probability
+is 𝑃𝜽≜𝑝𝜽(y∗| x∗). We define the exploitation loss 𝐽0(𝜽) ≜𝔼D[1 −𝑃𝜽] and density-estimation loss
+𝐽1(𝜽) ≜𝔼D[−log 𝑃𝜽], both minimized at 𝑃𝜽= 1. Under exact-match supervision 𝑅(ˆy, y∗) = 𝕀(ˆy = y∗),
+𝐽0 = 1 −𝔼D[reward] (Proposition B.1), so minimizing 𝐽0 maximizes expected reward: the objective
+that REINFORCE and its modern variants (Kool et al., 2019; Shao et al., 2024; Williams, 1992)
+ascend with different gradient estimators. Conversely, 𝐽1 is the negative log-marginal likelihood over
+latent rationales, defined from (x∗, y∗) pairs alone; for any annotation distribution over rationales,
+supervised fine-tuning (SFT) on annotated rationales optimizes an evidence lower bound (ELBO) on
+that same log-marginal likelihood (Proposition B.2).
+The 𝐽𝑄family.
+The Tsallis 𝑞-logarithm (Tsallis, 1988), ln𝑞(𝑢) = (𝑢1−𝑞−1)/(1−𝑞) for 𝑢∈(0, 1] with
+ln1(𝑢) ≜ln 𝑢, defines the per-example loss and dataset objective
+ℓ𝑞(𝜽; x∗, y∗) ≜−ln𝑞𝑃𝜽=
+1 −𝑃1−𝑞
+𝜽
+1 −𝑞
+,
+𝐽𝑄(𝜽, 𝑞) =
+𝔼
+(x∗,y∗)∼D[ℓ𝑞(𝜽; x∗, y∗)],
+(1)
+recovering 𝐽𝑄(𝜽, 0) = 𝐽0 and 𝐽𝑄(𝜽, 1) = 𝐽1.2 At 𝑞< 1 the per-example loss is bounded and noise-robust;
+at 𝑞= 1 it is unbounded and the model fits the training distribution exactly, including label errors.
+Figure 2 summarizes the two endpoints and the trade-off between them. Strict convexity of −ln𝑞
+for 𝑞> 0 gives 𝐽𝑄≥−ln𝑞(𝔼D[𝑃𝜽]): 𝐽𝑄penalizes non-uniform success across examples (dispersion
+penalty, Proposition C.1).
+2For observed labels, ℓ𝑞reduces to known losses for label-noise robustness; see Section 6.
+3
+
+===== PAGE 4/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+Gradient: ∇𝜽ℓ𝑞= 𝑃−𝑞
+𝜽∇𝜽ℓ0 = 𝑃1−𝑞
+𝜽
+∇𝜽ℓ1
+(Proposition 2.2)
+𝑞: commitment to supervision
+←−resolves noise
+resolves ambiguity −→
+Loss: ℓ𝑞= −ln𝑞(𝑃𝜽) = (1−𝑃1−𝑞
+𝜽
+)/(1−𝑞)
+(Equation (1))
+𝑞= 0
+𝑞= 1
+0.25
+0.5
+0.75
+Exploitation pole
+Loss: ℓ0 = 1 −𝑃𝜽(bounded)
+mode-seeking minimizer
+Gradient: ∇ℓ0 = −∇𝑃𝜽
+recovers REINFORCE
+Noise-robust; cold start Ω(𝑝−1
+0 ) (Theorem 3.1)
+Density-estimation pole
+Loss: ℓ1 = −log 𝑃𝜽(unbounded)
+mode-covering minimizer (proper)
+Gradient: ∇ℓ1 = −∇log 𝑃𝜽
+gradient of log-marginal-likelihood
+Memorizes noise; cold start Θ(log 𝑝−1
+0 ) (Theorem 3.2)
+Figure 2 | The 𝐽𝑄loss family is a continuum between exploitation (𝑞= 0) and density estimation
+(𝑞= 1) losses (poles at either end of the axis below); correspondingly, commitment is the induced
+gradient amplification (𝑃−𝑞
+𝜽; top arrow). High 𝑞resolves ambiguity (fast cold-start escape) but also
+memorizes noise; low 𝑞resolves noise (robust filtering) but cannot escape cold start. 𝑝0 denotes initial
+success probability; convergence results assume bounded score (Section 3).
+𝑞reflects training-time commitment.
+Just as inference temperature controls output spread at
+decoding time, 𝑞controls it at training time: ℓ𝑞penalizes non-uniform 𝜽more when 𝑞increases. To
+illustrate this point, we consider 𝐾-category models with empirical frequencies 𝛼𝑘> 0. 𝐽𝑄’s minimizer
+for such models is the escort distribution (Beck and Schlögl, 1993) of order 1/𝑞:
+Theorem 2.1. [Minimizers of 𝐽𝑄in the categorical model] For 𝑞∈(0, 1], the unique minimizer of
+𝐽𝑄(𝜃, 𝑞) = ∑︁
+𝑘𝛼𝑘(−ln𝑞𝜃𝑘) over 𝜃∈Δ𝐾is 𝜃∗
+𝑘(𝑞) =
+𝛼
+1/𝑞
+𝑘
+∑︁
+𝑘′ 𝛼
+1/𝑞
+𝑘′
+. For 𝑞= 0, any vertex 𝑒𝑗with 𝑗∈argmax𝑘𝛼𝑘is
+optimal.
+The escort interpolates continuously from full coverage (𝑞=1: 𝜃∗= 𝛼) to pure mode-seeking
+(𝑞→0), with 𝑞=1 the unique strictly proper scoring rule in 𝐽𝑄(Corollary C.3; proofs in Section C).
+Gradient geometry.
+All members of 𝐽𝑄share one per-example gradient direction, factoring through
+either the exploitation loss endpoint ∇𝜽ℓ0 or the density-estimation loss endpoint ∇𝜽ℓ1:
+Proposition 2.2 (Gradient geometry and dual factorization). For any fixed supervised example (x∗, y∗)
+with 𝑃𝜽> 0 and any 𝑞∈[0, 1],
+∇𝜽ℓ𝑞(𝜽; x∗, y∗) =
+𝑃−𝑞
+𝜽
+⏞⏟⏟⏞
+amplify
+∇𝜽ℓ0(𝜽; x∗, y∗) =
+𝑃1−𝑞
+𝜽
+⏞⏟⏟⏞
+attenuate
+∇𝜽ℓ1(𝜽; x∗, y∗).
+(2)
+Proof. By the chain rule and
+𝑑
+𝑑𝑢ln𝑞(𝑢) = 𝑢−𝑞: ∇𝜽ℓ𝑞= −𝑃−𝑞
+𝜽∇𝜽𝑃𝜽= 𝑃−𝑞
+𝜽∇𝜽ℓ0. Since ∇𝜽ℓ0 = −∇𝜽𝑃𝜽=
+𝑃𝜽∇𝜽ℓ1, the second equality follows.
+□
+Relative to RL, ℓ𝑞amplifies each example’s gradient by 𝑃−𝑞
+𝜽
+∈[1, ∞), most for answers the model
+finds unlikely (Figure 1). This amplification controls both cold-start escape speed (Section 3) and ratio-
+4
+
+===== PAGE 5/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+estimator bias (Section 4); the RL factorization motivates GARL (Section 4.1), the FT factorization
+motivates PAFT (Section 4.2).
+3. Commitment Dynamics under Gradient Flow
+Under gradient flow, escape from a cold start (𝑝0 = 𝑃𝜽(0) ≪1) takes Ω(1/𝑝0) time at the exploitation
+pole (𝑞=0) but only Θ(log(1/𝑝0)) at the density-estimation pole (𝑞=1). This exponential separation in
+1/𝑝0 is governed by the amplification factor 𝑃−𝑞
+𝜽and the dynamics ¤𝑝= 𝑝2−𝑞∥𝑠(𝜽)∥2.3
+Dynamics of the success probability.
+We study gradient flow ¤𝜽= −∇𝜽ℓ(𝜽) (Su et al., 2016), which
+isolates closed-form rates from step-size effects without requiring convexity ( ¤𝑝≥0 always). For a
+single example with score 𝑠(𝜽) ≜∇𝜽log 𝑃𝜽, Proposition 2.2 gives
+¤𝑝= ∇𝜽𝑃𝜽· ¤𝜽= 𝑃−𝑞
+𝜽∥∇𝜽𝑃𝜽∥2 = 𝑝2−𝑞∥𝑠(𝜽)∥2,
+(3)
+where 𝑞’s entire effect on convergence is captured by the exponent 2 −𝑞(∥𝑠∥2 is 𝑞-independent).
+Why 𝑞matters at cold start.
+For 𝑝0 ≜𝑝(0) ≪1 and approximately constant ∥𝑠∥, the time to
+reach target 𝛿is 𝑇∼
+∫𝛿
+𝑝0 𝑢−(2−𝑞) 𝑑𝑢. The exponent 2 −𝑞sets the divergence rate as 𝑝0 →0: at 𝑞= 0,
+∫
+𝑢−2 𝑑𝑢∼𝑝−1
+0 ; at 𝑞= 1,
+∫
+𝑢−1 𝑑𝑢∼log(1/𝑝0).
+Cold-start escape rates.
+We present the separation in two results: an Ω(·) bound assuming that
+score is upper-bounded (training with low-𝑞is provably slow), then a matching Θ(·) rate assuming
+that the score is also lower-bounded.
+Theorem 3.1. [Exploitation is provably slow] Let 𝜽∈ℝ𝑑parameterize any differentiable model. Consider
+gradient flow on ℓ𝑞(𝜽) = −ln𝑞(𝑃𝜽), starting from 𝑝0 = 𝑃𝜽(0) ∈(0, 1/2) with fixed target 𝛿∈(𝑝0, 1/2].
+Suppose ∥𝑠(𝜽(𝑡))∥≤𝐶∈ℝ. Then as 𝑝0 →0:
+𝑇𝑞(𝑝0, 𝛿) = Ω
+(︄
+𝑝−(1−𝑞)
+0
+1 −𝑞
+)︄
+for 𝑞∈[0, 1),
+𝑇1(𝑝0, 𝛿) = Ω
+(︃
+log 1
+𝑝0
+)︃
+.
+The proof integrates ¤𝑝≤𝐶2𝑝2−𝑞(Section D). ∥𝑠∥≤𝐶is a common regularity assumption (verified
+in closed form for the scalar sigmoid in Section D.1), so the exploitation pole has escape time Ω(1/𝑝0).
+Theorem 3.2. [Tight cold-start escape rates] Under the same setup as Theorem 3.1, suppose additionally
+that ∥𝑠(𝜽(𝑡))∥≥𝑐> 0 throughout the trajectory. Then as 𝑝0 →0,
+𝑇𝑞(𝑝0, 𝛿) = Θ
+(︃
+𝑝−(1−𝑞)
+0
+1−𝑞
+)︃
+for 𝑞∈[0, 1),
+𝑇1(𝑝0, 𝛿) = Θ
+(︂
+log 1
+𝑝0
+)︂
+,
+and consequently 𝑇𝑞(𝑝0,𝛿)/𝑇𝑞′ (𝑝0,𝛿) →∞for any 𝑞< 𝑞′ ≤1.
+3We track the single-example success probability under continuous-time gradient flow. The main cold-start theoretical
+result is conservatively stylized: interference between examples and discrete minibatch steps cannot beat the single-example
+speed limit (Section D.4), and Section D.1 gives exact rates for a scalar sigmoid model.
+5
+
+===== PAGE 6/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+The lower bound ¤𝑝≥𝑐2𝑝2−𝑞gives the matching upper bound via the same integration (Section D).
+For a single example, all ℓ𝑞share one gradient direction (Proposition 2.2), so their flows trace the
+same path at different speeds and see the same scores; along it 𝑇𝑞=
+∫𝛿
+𝑝0 𝑑𝑢/(𝑢2−𝑞∥𝑠∥2), so 𝑇𝑞≥𝑇𝑞′
+for 𝑞< 𝑞′ even where ∥𝑠∥≥𝑐fails; only the Θ rates need it. Restricting the target to 𝛿≤1/2 avoids
+𝑝→1, where softmax scores vanish.
+Noise fitting is symmetric.
+The same machinery gives an exact dual: under the canonical sigmoid
+model, growing noise contamination from ˜𝑝0 to a fixed target takes 𝑇noise
+𝑞
+(˜𝑝0) = Θ(˜𝑝−(1−𝑞)
+0
+/((1 −𝑞)𝜖))
+for 𝑞∈(0, 1) and Θ(log(1/˜𝑝0)/𝜖) at 𝑞=1 (Proposition D.3 in Section D.5, diverging at 𝑞=0) — matching
+cold-start escape’s exponent in the small starting probability, with 𝜖the only additional rate factor. So
+𝑃−𝑞
+𝜽accelerates clean and corrupted commitment by the same factor, and SFT-then-RL (Chu et al.,
+2025; DeepSeek-AI, 2025; Ouyang et al., 2022) becomes a hard 𝑞=1 →𝑞=0 switch: SFT escapes cold
+start via 𝑃−1
+𝜽
+amplification; RL afterwards halts noise commitment (𝑇noise
+𝑞
+→∞at 𝑞=0). The reverse
+order gets neither; 𝐽𝑄replaces the hard switch with a smooth interpolation.
+4. Gradient Estimators for 𝐽𝑄
+The marginal 𝑃𝜽= ∑︁
+z∈Z 𝑝𝜽(z, y∗| x∗) in ∇𝜽ℓ𝑞is intractable, so we estimate the gradient by Monte
+Carlo. The dual factorization (Proposition 2.2) yields two natural estimators:
+• GARL (Section 4.1): sample from the prior 𝑝𝜽(z | x∗), estimate ∇𝜽ℓ0 and 𝑃𝜽from the same
+samples, amplify by ( ¯𝑤𝑀)−𝑞(a plug-in estimator of the amplification factor 𝑃−𝑞
+𝜽).
+• PAFT (Section 4.2): approximately sample from the posterior 𝑝𝜽(z | x∗, y∗), estimate ∇𝜽ℓ1 via
+teacher forcing, attenuate by ( ¯𝑤𝑀)1−𝑞(estimating 𝑃1−𝑞
+𝜽
+).
+Both are drop-in replacements for RB-RLOO (Zhou et al., 2026) at the same rollout budget and
+need no extra forward passes: GARL adds an 𝑂(𝑀) scalar reweighting, and PAFT one categorical
+resample before teacher forcing on already-generated tokens.
+4.1. GARL: Gradient-Amplified RL
+A plug-in Monte Carlo estimator.
+Fix a supervised example (x∗, y∗) and draw 𝑀i.i.d. latent trajec-
+tories z(1), . . . , z(𝑀) ∼𝑝𝜽(· | x∗). Define the per-sample likelihood weight and gradient contribution:
+𝑤𝑚≜𝑝𝜽(y∗| x∗, z(𝑚)),
+𝑔𝑚≜−𝑤𝑚∇𝜽log 𝑝𝜽(z(𝑚), y∗| x∗),
+(4)
+with empirical means ¯𝑤𝑀≜1
+𝑀
+∑︁
+𝑚𝑤𝑚and ¯𝑔𝑀≜1
+𝑀
+∑︁
+𝑚𝑔𝑚. By the log-trick,
+𝔼[ ¯𝑤𝑀] = 𝑃𝜽,
+𝔼[¯𝑔𝑀] = −
+∑︁
+z
+∇𝜽𝑝𝜽(z, y∗| x∗) = −∇𝜽𝑃𝜽= ∇𝜽ℓ0.
+(5)
+Plugging these into the RL factorization of Proposition 2.2 yields the plug-in estimator
+ˆ∇𝜽ℓ𝑞(𝑞, 𝜽; x∗, y∗, 𝑀) ≜
+¯𝑔𝑀
+( ¯𝑤𝑀)𝑞.
+(6)
+The dataset-level estimator of ∇𝜽𝐽𝑄averages Equation (6) over a minibatch: GARL amplifies the RL
+gradient ¯𝑔𝑀by the plug-in estimate ( ¯𝑤𝑀)−𝑞of 𝑃−𝑞
+𝜽. At the endpoints, GARL recovers RB-REINFORCE
+(𝑞=0; Zhou et al., 2026) and the IWAE gradient estimator (𝑞=1; Burda et al., 2015); see Section E.2.
+6
+
+===== PAGE 7/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+Consistency and finite-sample bias.
+Equation (6) is a ratio estimator: it reuses the same samples
+in numerator and denominator, so it is biased at finite 𝑀even though ¯𝑤𝑀and ¯𝑔𝑀are individually
+unbiased.4
+Theorem 4.1. [Consistency and bias expansion] Fix a supervised example (x∗, y∗) and assume:
+1. 𝑃𝜽> 0;
+2. 𝔼[∥𝑔𝑚∥2] < ∞;
+3. 𝑤𝑚≥𝜖a.s. for some 𝜖> 0.
+Then for any fixed 𝑞∈[0, 1], the estimator is consistent: ˆ∇𝜽ℓ𝑞
+𝑎.𝑠.
+−−→∇𝜽ℓ𝑞as 𝑀→∞. Moreover, the
+leading-order bias is
+𝔼
+[︁ˆ∇𝜽ℓ𝑞
+]︁
+−∇𝜽ℓ𝑞=
+𝑞
+𝑀𝑃𝑞+1
+𝜽
+[︂
+𝑞+1
+2 ∇𝜽ℓ1 Var(𝑤𝑚) −Cov(𝑔𝑚, 𝑤𝑚)
+]︂
++ 𝑂(𝑀−2)
+as 𝑀→∞.
+(7)
+Under additionally bounded marginal and per-trajectory scores (∥∇𝜽log 𝑃𝜽∥≤𝐶, ∥∇𝜽log 𝑝𝜽(z, y∗|
+x∗)∥≤𝐶′), the bracketed term is 𝑂(𝑃𝜽), so the bias simplifies to 𝑂(𝑞/𝑀𝑃𝑞
+𝜽).
+At 𝑞=0 the bias vanishes exactly for all 𝑀: the estimator reduces to the unbiased sample mean
+¯𝑔𝑀(Equation (5)). The proof is a delta-method expansion of ¯𝑔𝑀/ ¯𝑤𝑞
+𝑀around (𝑃𝜽, ∇ℓ0) (Section E).
+The 𝐽𝑄-specific feature is the joint dependence on 𝑞and 𝑃𝜽: the same 𝑃−𝑞
+𝜽that enables fast escape
+(Theorems 3.1 and 3.2) degrades estimator quality at the same rate, predicting that intermediate 𝑞
+outperforms both endpoints — confirmed in Section 5.
+Control variate.
+We apply the standard leave-one-out control variate (Kool et al., 2019) to GARL’s
+score-function term, centering the per-sample coefficient 𝑤𝑚/( ¯𝑤𝑀)𝑞against ( ¯𝑤¬𝑚)1−𝑞where ¯𝑤¬𝑚≜
+1
+𝑀−1
+∑︁
+𝑗≠𝑚𝑤𝑗(full RLOO estimator and derivation in Section E.1). The control variate preserves the
+bias of Theorem 4.1 (Proposition E.1). At 𝑞= 0 this recovers the Rao–Blackwellized RLOO of Zhou et al.
+(2026); at 𝑞= 1 the centered weight becomes 𝑤𝑚/ ¯𝑤𝑀−1, a self-normalizing baseline. Pseudocode is
+in Algorithm 1.
+4.2. PAFT: Posterior-Attenuated Fine-Tuning
+GARL samples from the prior and amplifies by 𝑃−𝑞
+𝜽— sometimes massively. The FT factorization
+(Equation (2)) offers an alternative: sample from the posterior 𝑝𝜽(z | x∗, y∗) — where rationales
+already agree with y∗— and attenuate by 𝑃1−𝑞
+𝜽
+∈[0, 1].
+Posterior form of the gradient.
+Expanding ∇𝜽ℓ1 = −∇𝜽log 𝑃𝜽as a posterior expectation:
+∇𝜽ℓ𝑞= −𝑃1−𝑞
+𝜽
+·
+𝔼
+z∼𝑝𝜽(z|x∗,y∗)[∇𝜽log 𝑝𝜽(z, y∗| x∗)].
+(8)
+Each sample gradient is standard SFT (teacher forcing) on a semantically coherent (input, rationale,
+answer) triple: the rationale is posterior-weighted toward agreement with y∗.
+4Assumptions 1–2 are standard regularity. Assumption 3 controls the ratio-estimator denominator at fixed 𝜽: for
+autoregressive softmax models, 𝑤𝑚= ∏︁𝑇
+𝑡=1 𝑝𝜽(𝑦∗
+𝑡| ·) ≥𝜖𝑇
+0 for some 𝜖0 > 0. The bound is not uniform over training, and may
+also shrink as 𝑃𝜽→0.
+7
+
+===== PAGE 8/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+Approximate posterior sampling.
+The posterior is intractable for autoregressive models. We use
+importance resampling (IR; Rubin, 1988), which reuses GARL’s pool and weights: resample 𝐾indices
+𝑟1, . . . , 𝑟𝐾∈{1, . . . , 𝑀} with replacement, with 𝑟𝑘drawn proportional to 𝑤𝑟𝑘. The PAFT estimator is
+ˆ∇PAFT = −( ¯𝑤𝑀)1−𝑞· 1
+𝐾
+𝐾
+∑︁
+𝑘=1
+∇𝜽log 𝑝𝜽(z(𝑟𝑘), y∗| x∗).
+(9)
+At 𝑞= 1, the attenuation vanishes (( ¯𝑤𝑀)1−𝑞= 1) and PAFT recovers the EM gradient update — the
+M-step gradient evaluated over E-step posterior samples (Dempster et al., 1977; Phan et al., 2023),
+i.e., SFT with self-generated rationales, the zero-gap case of Proposition B.2; Section E.2 lists all
+endpoint reductions.
+Bias and variance.
+Importance resampling preserves the gradient mean: PAFT inherits GARL’s
+leading bias expansion (Proposition E.3), which under the bounded-score conditions of Theorem 4.1
+simplifies to 𝑂(𝑞/𝑀𝑃𝑞
+𝜽), and has strictly higher variance by the law of total variance (Proposition E.4;
+full derivations in Section E.3).
+GARL’s lower variance comes from keeping every rationale in the gradient, with small weights
+on the bad ones; PAFT resamples, so low-weight rationales rarely enter its gradient, and its weights
+are never negative. With prompted inputs at our default learning rate, PAFT degrades gradually on
+HotPotQA and MuSiQue, where GARL collapses, but on FinQA GARL is stable while PAFT loses up to
+20% of its peak validation accuracy, and at a fifth of the learning rate GARL does not collapse within
+two epochs. Pseudocode for PAFT is in Algorithm 2, and its empirical results are in Section G.
+5. Empirical Validation
+We validate the theoretical predictions and the empirical effectiveness of GARL on three reasoning
+benchmarks — FinQA (Chen et al., 2021), HotPotQA (Yang et al., 2018), and MuSiQue (Trivedi et al.,
+2022) — using Qwen 3 and Gemma 4 models (Team et al., 2026; Yang et al., 2025).
+5.1. Experimental setup
+Our experiments target the no-rationale-annotation regime, where SFT cannot apply, so we do not
+compare against SFT-then-RLVR; we evaluate fixed-𝑞GARL and leave annealed 𝑞to future work.
+We organize the empirical findings around three research questions: RQ1 — does increasing 𝑞help
+escape cold start? RQ2 — does decreasing 𝑞help resist label noise, as the theory predicts? RQ3 —
+without task prompts, how does cold-start GARL compare with GRPO trained on prompted inputs?
+Section G evaluates GARL and PAFT with prompted inputs, the standard RLVR setting.5
+Scenarios and cold-start remedies.
+Cold start uses linearized (x∗, y∗) pairs with no task description
+and no formatting instructions; the model must discover both how to solve the problem and how to
+format the answer, and initial 𝑃𝜽is very low. We consider two standard remedies:
+• Prompting raises the initial success probability 𝑝0 (DeepSeek-AI, 2025; Kojima et al., 2022; Wei
+et al., 2022): inputs carry task descriptions and answer-formatting instructions (Figure 3), so the
+un-adapted model occasionally answers correctly and reward is not sparse.
+5In preliminary experiments, GARL is performant with prompted inputs but can be unstable at our default learning rate;
+at a fifth of that rate it did not collapse within two epochs in any of three seeds, but matched-reward GRPO barely trains at
+that rate (Section G). We leave application of other RL training stabilization techniques on GARL as future work.
+8
+
+===== PAGE 9/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+• Reward shaping densifies the reward (Ng et al., 1999): our reshaped reward fires whenever the
+last <answer> block equals y∗,6 whatever else the response contains.
+Both presuppose a priori task knowledge: prompting needs task descriptions and formatting instruc-
+tions, and shaping needs a task-specific notion of partial success. Our methods need neither remedy:
+GARL escapes cold start by amplifying the same exact-match objective on bare (x∗, y∗) pairs, with no
+prompt and no shaped reward.
+Datasets, methods, and evaluation.
+GRPO and GARL use 𝑀= 32 rollouts per prompt during
+training for Qwen 3 0.6B and Gemma 4 E4B, and 𝑀= 16 for Qwen 3 8B. All methods use 16 samples
+per prompt at evaluation. GARL (Algorithm 1) uses the RLOO variance reduction (Equation (20)), with
+advantages normalized by 𝑀𝑞(Section E.4). PAFT is not run at cold start, where 𝑃1−𝑞
+𝜽
+≈0 suppresses its
+gradient. We evaluate 𝑞∈{0, 0.25, 0.5, 0.75, 1} for Qwen 3 0.6B, 𝑞∈{0, 0.25, 0.5, 0.75, 1} for Gemma
+4 E4B, and 𝑞∈{0, 0.75, 0.85, 1} for Qwen 3 8B. All methods train toward the exact-match success prob-
+ability 𝑃𝜽(Section 2). GARL teacher-forces the canonical completion tend\n<answer>y∗</answer>
+after each sampled rationale, where tend indicates the thinking-end token; GRPO’s matched reward is
+a binary reward that requires this completion verbatim (an exact string match, with no whitespace
+normalization), so its expected reward is 1 −𝐽0. We also report prompted GRPO trained with both
+matched and reshaped reward functions; evaluation uses the reshaped reward for all methods. We
+report p@1 (single-sample accuracy), p@𝑘(best-of-𝑘, rewards coverage), and m@𝑘(majority vote over
+𝑘samples (Wang et al., 2023)). Reported test numbers are taken from the checkpoint with highest
+validation m@16; unless otherwise marked with ±, numbers are single-seed. Additional experiment
+setup details are in Section F.
+5.2. RQ1: Does increasing 𝑞help escape cold start?
+Cold start tests whether 𝑃−𝑞
+𝜽determines escape from a sparse-reward regime (Theorem 3.2).
+Yes, across model families, but only above a critical 𝑞that depends on the model.
+GRPO,
+Rao–Blackwellized RLOO (𝑞=0), and all 𝑞≤0.5 fail entirely on Qwen 3 0.6B; only 𝑞≥0.75 escapes.
+Rao–Blackwellization (Zhou et al., 2026) reduces variance but cannot accelerate escape: at 𝑞=0 the
+dynamics ¤𝑝= 𝑝2∥𝑠∥2 have no amplification. The sharp transition at 𝑞= 0.75 matches Theorem 3.1:
+the lower bound Ω(𝑝−(1−𝑞)
+0
+) grows rapidly as 𝑞decreases, so the training budget sets a critical 𝑞below
+which escape fails. The transition is not specific to one model: it is equally sharp on Qwen 3 8B, where
+the threshold shifts to 𝑞≥0.85 (𝑞=0.75 now fails), and on Gemma 4 E4B, where GRPO and GARL at
+𝑞≤0.25 score exactly zero on all three benchmarks, every 𝑞≥0.5 escapes on FinQA and HotPotQA,
+and only 𝑞≥0.75 escapes on MuSiQue. The critical 𝑞moves with the model and, on Gemma 4 E4B,
+with the benchmark, consistent with the fixed-budget reading of Theorem 3.1, under which the initial
+success probability sets the threshold. In most settings the best run sits below 𝑞=1: 𝑞=0.75 on Qwen
+3 0.6B, 𝑞=0.85 on Qwen 3 8B, and 𝑞=0.75 on Gemma 4 E4B FinQA and HotPotQA achieve higher
+p@1 than 𝑞=1. The exception is Gemma 4 E4B MuSiQue, where 𝑞=0.75 escapes on validation only at
+step 250 of 312 while 𝑞=1 has escaped by step 50, and 𝑞=1 scores higher on all three metrics. The
+reason may be attributed to both the escape-vs-bias tradeoff (Theorem 4.1) and the noise-fitting
+speed (Proposition D.3): 𝑞=1’s stronger amplification escapes faster but yields higher-bias gradient
+estimates, and it also commits faster to any errors in the training labels (Section 5.3 isolates this
+effect by corrupting labels).
+6Our implementation for Qwen 3 experiments additionally check that the block appears after the thinking-end token
+tend.
+9
+
+===== PAGE 10/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+Table 1 | Cold-start results for Qwen 3 0.6B and 8B (Yang et al., 2025) and Gemma 4 E4B (Team
+et al., 2026). GRPO and GARL at low 𝑞score zero; the escape threshold is 𝑞≥0.75 at 0.6B, 𝑞≥0.85
+at 8B, and on Gemma 4 E4B 𝑞≥0.5 on FinQA and HotPotQA and 𝑞≥0.75 on MuSiQue. Prompted
+GRPO with the matched or reshaped reward is a cross-regime reference (Section 5.4); prompted PAFT
+is in Table 3. Best per model × benchmark × metric in bold; ±: standard deviation over 3 seeds (2 for
+reshaped-reward GRPO on HotPotQA), otherwise single-seed. Qwen 3 8B reshaped-reward GRPO on
+FinQA ran out of GPU memory at step 177 of 192; we report its best-validation checkpoint (step 100).
+FinQA
+HotPotQA
+MuSiQue
+Method
+p@1
+p@16
+m@16
+p@1
+p@16
+m@16
+p@1
+p@16
+m@16
+Qwen 3 0.6B (cold-start)
+GRPO
+0
+0
+0
+0
+0
+0
+0
+0
+0
+GRPO (prompted, matched)
+17.6 ±3.9
+45.8 ±4.2
+24.8 ±4.3
+48.5 ±1.5
+65.7 ±0.7
+51.6 ±0.7
+19.8 ±4.7
+43.1 ±4.9
+23.4 ±5.0
+GRPO (prompted, reshaped)
+30.1 ±0.1
+57.9 ±0.1
+37.1 ±0.2
+53.2 ±0.2
+67.7 ±1.4
+55.4 ±0.2
+28.9
+51.7
+34.0
+GARL 𝑞=0 (RB-RLOO)
+0
+0
+0
+0
+0
+0
+0
+0
+0
+GARL 𝑞=0.25
+0
+0
+0
+0
+0
+0
+0
+0
+0
+GARL 𝑞=0.5
+0
+0
+0
+0
+0
+0
+0
+0
+0
+GARL 𝑞=0.75
+30.5 ±0.3
+61.5 ±0.4
+38.6 ±0.6
+53.4 ±0.6
+74.6 ±1.1
+57.4 ±0.9
+27.5 ±1.0
+58.3 ±0.6
+35.6 ±1.4
+GARL 𝑞=1
+21.9
+58.7
+33.5
+48.7
+75.5
+56.6
+21.6
+58.1
+32.5
+Qwen 3 8B (cold-start)
+GRPO
+0
+0
+0
+0
+0
+0
+0
+0
+0
+GRPO (prompted, matched)
+18.7
+26.2
+19.6
+34.9
+50.5
+39.6
+26.7
+51.9
+31.1
+GRPO (prompted, reshaped)
+46.9
+59.7
+48.7
+63.9
+69.1
+64.2
+57.3
+71.1
+57.6
+GARL 𝑞=0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+GARL 𝑞=0.75
+0
+0
+0
+0
+0
+0
+0
+0
+0
+GARL 𝑞=0.85
+45.0
+75.2
+52.9
+64.8
+81.5
+68.6
+58.7
+78.8
+62.9
+GARL 𝑞=1
+38.4
+75.6
+50.1
+61.6
+81.4
+67.9
+57.1
+79.6
+64.5
+Gemma 4 E4B (cold-start)
+GRPO
+0
+0
+0
+0
+0
+0
+0
+0
+0
+GRPO (prompted, matched)
+18.8
+25.3
+19.8
+61.6
+69.7
+62.6
+54.5
+70.9
+56.3
+GRPO (prompted, reshaped)
+19.5
+26.2
+20.5
+64.2
+69.3
+64.6
+43.0
+65.5
+50.0
+GARL 𝑞=0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+GARL 𝑞=0.25
+0
+0
+0
+0
+0
+0
+0
+0
+0
+GARL 𝑞=0.5
+43.7
+63.0
+46.7
+63.3
+75.7
+64.3
+0
+0
+0
+GARL 𝑞=0.75
+45.2
+69.8
+50.2
+65.5
+80.1
+67.4
+50.6
+76.0
+57.2
+GARL 𝑞=1
+33.8
+71.2
+46.1
+60.0
+80.2
+64.6
+51.9
+81.2
+59.7
+5.3. RQ2: Does decreasing 𝑞help resist label noise?
+Proposition D.3 is the mirror image of the escape-time separation: the same 𝑃−𝑞
+𝜽amplification that
+lets high 𝑞commit quickly to correct supervision lets it commit quickly to corrupted supervision, so
+at a fixed training budget lower 𝑞should fit label noise less. We test this on FinQA at cold start by
+corrupting the supervision directly (Table 2): for 20% of training examples we replace the answer
+with a random answer drawn from another training example (plausible, wrong) and retrain from the
+same cold start with GARL at 𝑞=1 and 𝑞=0.75, the two settings that escape at 0.6B.
+Yes, the predicted asymmetry appears on every metric.
+At 𝑞=1 the corruption costs 6–7 points
+(12–29% relative); at 𝑞=0.75 it costs under one point (0.3–3% relative) from identical labels, and the
+noised 𝑞=0.75 run still exceeds the clean 𝑞=1 run on all three metrics. Together with Table 1, this
+brackets the commitment axis from both ends: the ordering predicted by the theory holds for escape
+and for memorization, and an intermediate 𝑞keeps enough of each to train in a single stage from
+imperfect supervision.
+10
+
+===== PAGE 11/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+Table 2 | Robustness to 20% label noise on FinQA (Qwen 3 0.6B, cold-start GARL). Each setting is
+compared with its own clean run; Δ is the absolute drop with the relative drop in parentheses. All
+runs are single-seed except for GARL 𝑞=0.75 clean, where the numbers are taken from the 3-seed
+mean reported in Table 1.
+GARL 𝑞=1
+GARL 𝑞=0.75
+Metric
+clean
+20% noise
+Δ
+clean
+20% noise
+Δ
+p@1
+21.9
+15.6
+−6.3 (−29%)
+30.5
+29.6
+−0.9 (−3%)
+p@16
+58.7
+51.4
+−7.3 (−12%)
+61.5
+61.3
+−0.2 (−0.3%)
+m@16
+33.5
+27.3
+−6.2 (−19%)
+38.6
+38.1
+−0.5 (−1%)
+5.4. RQ3: How does cold-start GARL compare with prompted GRPO?
+GARL matches or exceeds prompted GRPO on m@16 and p@16 under both matched and reshaped
+rewards.
+Unprompted GRPO scores zero at cold start, so we compare against prompted GRPO
+(Table 1). On Qwen 3 0.6B, GARL without prompts, at 𝑞=0.75 (the 𝑞with the highest validation m@16
+on every benchmark), exceeds matched GRPO on every metric across all three benchmarks (+5.8 to
++13.8 m@16). With the reshaped reward, prompted GRPO is much stronger (37.1, 55.4, 34.0 m@16
+on FinQA, HotPotQA, MuSiQue), yet cold-start GARL still leads on m@16 (+1.5, +2.0, +1.6) and p@16
+(+3.6, +6.9, +6.6) and is level on p@1 (+0.4, +0.2, −1.4); the reshaped-reward HotPotQA baseline
+has two seeds and the MuSiQue baseline one, and the MuSiQue m@16 margin is about one GARL seed
+standard deviation. On Qwen 3 8B, matched-reward GRPO received no reward at any training step,
+so its row is effectively the untrained prompted model; against reshaped-reward GRPO, GARL at both
+escaped 𝑞leads on m@16 (+1.4 to +6.9) and p@16 (+7.7 to +15.9) but not on p@1 (−8.5 to +1.4). On
+Gemma 4 E4B, GARL at the validation-selected 𝑞(0.75 on FinQA and HotPotQA, 1 on MuSiQue) leads
+reshaped-reward GRPO on every metric (+29.7, +2.8, and +9.7 m@16) and leads matched-reward
+GRPO on m@16 (+30.4, +4.8, +3.4) and p@16; it trails matched-reward GRPO only on MuSiQue p@1
+(−2.6). Reward shaping does not account for GRPO’s cold-start failure: the un-prompted 0.6B model
+starts at exactly zero validation accuracy even under the reshaped reward, and GARL at 𝑞=0, which
+uses the same teacher-forced signal as GARL at 𝑞=0.75 without amplification, also fails there.
+6. Related Work
+For observed labels, the same loss appears, up to reparameterization, as the 𝐿𝑞-likelihood (Ferrari
+and Yang, 2010), generalized cross-entropy (Zhang and Sabuncu, 2018), and 𝛼-loss (Sypherd et al.,
+2022), which target robustness to label noise. We apply the family to a marginal over latent rationales,
+where it connects RL and maximum marginal likelihood. Prior connections between RL and maximum
+likelihood (Guu et al., 2017; Levine, 2018; Norouzi et al., 2016) treat them as distinct frameworks,
+and latent-rationale methods sit at one endpoint: RLVR (DeepSeek-AI, 2025; Shao et al., 2024),
+RB-REINFORCE (Zhou et al., 2026), and STaR (Zelikman et al., 2022), which approximates a policy
+gradient on the expected reward, at 𝑞=0; TRICE (Phan et al., 2023) at 𝑞=1. Recently, Tajwar et al.
+(2026) interpolate between RL and maximum likelihood by truncating log 𝑝; every ℓ𝑞is an average
+of their truncated objectives over a random, heavy-tailed truncation level (Proposition B.5). Their
+estimator, however, is zero when no sample succeeds, as at cold start. Wang et al. (2026) apply ℓ𝑞
+per token in SFT. On the theory side, exact policy gradient for tabular softmax policies converges
+at an 𝑂(1/𝑡) rate whose constants depend on the initialization, and can slow down near suboptimal
+deterministic policies (Mei et al., 2020a,b); Theorem 3.1 lower-bounds the gradient-flow escape time
+at 𝑞=0 by Ω(1/𝑝0) for any differentiable model with a bounded score. A full survey is in Section A.
+11
+
+===== PAGE 12/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+7. Conclusion
+𝐽𝑄smooths SFT-then-RLVR into a single commitment parameter 𝑞, recovering the pipeline as a
+stepwise 𝑞=1 →𝑞=0 schedule. Its dual factorization yields GARL, whose prior-sampling amplification
+breaches GRPO’s Ω(1/𝑝0) cold-start bottleneck, and PAFT, whose posterior-sampling attenuation
+connects 𝐽𝑄to EM and to SFT. We find that GARL compares favorably against GRPO and RB-RLOO,
+especially at cold start, and that PAFT learns faster than matched-reward GRPO from prompted inputs
+but does not reliably finish ahead of it. We discuss limitations and future directions in Section I.
+Acknowledgments
+We thank Arya McCarthy, Fei Sha, Jieru Mei, Jun Qin, and Ming Zhang for their valuable feedback on
+early versions of the manuscript.
+References
+C. Beck and F. Schlögl. Thermodynamics of Chaotic Systems: An Introduction. Cambridge Nonlinear
+Science Series. Cambridge University Press, 1993.
+Y. Burda, R. B. Grosse, and R. Salakhutdinov.
+Importance weighted autoencoders.
+volume
+abs/1509.00519, 2015. URL https://api.semanticscholar.org/CorpusID:11383178.
+Z. Chen, W. Chen, C. Smiley, S. Shah, I. Borova, D. Langdon, R. Moussa, M. Beane, T.-H. Huang,
+B. Routledge, and W. Y. Wang. FinQA: A dataset of numerical reasoning over financial data. In
+M.-F. Moens, X. Huang, L. Specia, and S. W.-t. Yih, editors, Proceedings of the 2021 Conference
+on Empirical Methods in Natural Language Processing, pages 3697–3711, Online and Punta Cana,
+Dominican Republic, Nov. 2021. Association for Computational Linguistics. doi: 10.18653/v1/
+2021.emnlp-main.300. URL https://aclanthology.org/2021.emnlp-main.300/.
+T. Chu, Y. Zhai, J. Yang, S. Tong, S. Xie, D. Schuurmans, Q. V. Le, S. Levine, and Y. Ma.
+SFT
+memorizes, RL generalizes: A comparative study of foundation model post-training. 2025. URL
+https://openreview.net/forum?id=dYur3yabMj.
+DeepSeek-AI. Deepseek-r1: Incentivizing reasoning capability in llms via reinforcement learning.
+2025. URL https://arxiv.org/abs/2501.12948.
+A. Dempster, N. Laird, and D. Rubin. Maximum likelihood from incomplete data via the EM algorithm.
+Journal of the Royal Statistical Society. Series B (Methodological), pages 1–38, 1977.
+N. Ding and R. Soricut. Cold-start reinforcement learning with softmax policy gradient. In Proceed-
+ings of the 31st International Conference on Neural Information Processing Systems, NIPS’17, page
+2814–2823, Red Hook, NY, USA, 2017. Curran Associates Inc. ISBN 9781510860964.
+D. Ferrari and Y. Yang. Maximum 𝐿𝑞-likelihood estimation. The Annals of Statistics, 38(2):753–783,
+2010.
+K. Guu, P. Pasupat, E. Liu, and P. Liang.
+From language to programs: Bridging reinforcement
+learning and maximum marginal likelihood. In R. Barzilay and M.-Y. Kan, editors, Proceedings of
+the 55th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers),
+pages 1051–1062, Vancouver, Canada, July 2017. Association for Computational Linguistics. doi:
+10.18653/v1/P17-1097. URL https://aclanthology.org/P17-1097/.
+12
+
+===== PAGE 13/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+D. P. Kingma and J. Ba. Adam: A method for stochastic optimization. volume abs/1412.6980, 2014.
+URL https://api.semanticscholar.org/CorpusID:6628106.
+T. Kojima, S. S. Gu, M. Reid, Y. Matsuo, and Y. Iwasawa. Large language models are zero-shot
+reasoners. In Proceedings of the 36th International Conference on Neural Information Processing
+Systems, NIPS ’22, Red Hook, NY, USA, 2022. Curran Associates Inc. ISBN 9781713871088.
+W. Kool, H. van Hoof, and M. Welling. Buy 4 REINFORCE samples, get a baseline for free! 2019. URL
+https://openreview.net/forum?id=r1lgTGL5DE.
+K. Lee, S. Choi, and S. Oh. Sparse markov decision processes with causal sparse tsallis entropy
+regularization for reinforcement learning. IEEE Robotics and Automation Letters, 3(3):1466–1473,
+2018. doi: 10.1109/LRA.2018.2800085.
+S. Levine. Reinforcement learning and control as probabilistic inference: Tutorial and review. ArXiv,
+abs/1805.00909, 2018. URL https://api.semanticscholar.org/CorpusID:19077536.
+Y. Li and R. E. Turner. Rényi divergence variational inference. In D. Lee, M. Sugiyama, U. Luxburg,
+I. Guyon, and R. Garnett, editors, Advances in Neural Information Processing Systems, volume 29. Cur-
+ran Associates, Inc., 2016. URL https://proceedings.neurips.cc/paper_files/paper/
+2016/file/7750ca3559e5b8e1f44210283368fc16-Paper.pdf.
+Z. Liu, C. Chen, W. Li, P. Qi, T. Pang, C. Du, W. S. Lee, and M. Lin. Understanding r1-zero-like
+training: A critical perspective. In Second Conference on Language Modeling, 2025. URL https:
+//openreview.net/forum?id=5PAF7PAY2Y.
+I. Loshchilov and F. Hutter. Decoupled weight decay regularization. In International Conference on
+Learning Representations, 2019. URL https://openreview.net/forum?id=Bkg6RiCqY7.
+J. Mei, C. Xiao, B. Dai, L. Li, C. Szepesvári, and D. Schuurmans.
+Escaping the grav-
+itational
+pull
+of
+softmax.
+In
+Advances
+in
+Neural
+Information
+Processing
+Systems
+33
+(NeurIPS
+2020),
+2020a.
+URL
+https://papers.nips.cc/paper/2020/hash/
+f1cf2a082126bf02de0b307778ce73a7-Abstract.html.
+J. Mei, C. Xiao, C. Szepesvári, and D. Schuurmans. On the global convergence rates of softmax policy
+gradient methods. In Proceedings of the 37th International Conference on Machine Learning, ICML’20.
+JMLR.org, 2020b.
+N. Muennighoff, Z. Yang, W. Shi, X. L. Li, L. Fei-Fei, H. Hajishirzi, L. Zettlemoyer, P. Liang, E. Can-
+dès, and T. Hashimoto. s1: Simple test-time scaling. In C. Christodoulopoulos, T. Chakraborty,
+C. Rose, and V. Peng, editors, Proceedings of the 2025 Conference on Empirical Methods in Natural
+Language Processing, pages 20275–20321, Suzhou, China, Nov. 2025. Association for Computa-
+tional Linguistics. ISBN 979-8-89176-332-6. doi: 10.18653/v1/2025.emnlp-main.1025. URL
+https://aclanthology.org/2025.emnlp-main.1025/.
+O. Nachum, Y. Chow, and M. Ghavamzadeh. Path consistency learning in tsallis entropy regularized
+mdps. ArXiv, abs/1802.03501, 2018. URL https://api.semanticscholar.org/CorpusID:
+3653343.
+R. M. Neal and G. E. Hinton. A View of the Em Algorithm that Justifies Incremental, Sparse, and other
+Variants, pages 355–368. Springer Netherlands, Dordrecht, 1998. ISBN 978-94-011-5014-9. doi:
+10.1007/978-94-011-5014-9_12. URL https://doi.org/10.1007/978-94-011-5014-9_
+12.
+13
+
+===== PAGE 14/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+A. Y. Ng, D. Harada, and S. J. Russell. Policy invariance under reward transformations: Theory and
+application to reward shaping. In Proceedings of the Sixteenth International Conference on Machine
+Learning, ICML ’99, page 278–287, San Francisco, CA, USA, 1999. Morgan Kaufmann Publishers
+Inc. ISBN 1558606122.
+M. Norouzi, S. Bengio, Z. Chen, N. Jaitly, M. Schuster, Y. Wu, and D. Schuurmans. Reward augmented
+maximum likelihood for neural structured prediction. In Proceedings of the 30th International
+Conference on Neural Information Processing Systems, NIPS’16, page 1731–1739, Red Hook, NY,
+USA, 2016. Curran Associates Inc. ISBN 9781510838819.
+L. Ouyang, J. Wu, X. Jiang, D. Almeida, C. L. Wainwright, P. Mishkin, C. Zhang, S. Agarwal, K. Slama,
+A. Ray, J. Schulman, J. Hilton, F. Kelton, L. E. Miller, M. Simens, A. Askell, P. Welinder, P. F. Christiano,
+J. Leike, and R. J. Lowe. Training language models to follow instructions with human feedback. ArXiv,
+abs/2203.02155, 2022. URL https://api.semanticscholar.org/CorpusID:246426909.
+D. Phan, M. D. Hoffman, D. Dohan, S. Douglas, T. A. Le, A. Parisi, P. Sountsov, C. Sutton, S. Vikram,
+and R. A. Saurous. Training chain-of-thought via latent-variable inference. In Proceedings of the
+37th International Conference on Neural Information Processing Systems, NIPS ’23, Red Hook, NY,
+USA, 2023. Curran Associates Inc.
+T. Rainforth, A. R. Kosiorek, T. A. Le, C. J. Maddison, M. Igl, F. Wood, and Y. W. Teh. Tighter variational
+bounds are not necessarily better. In International Conference on Machine Learning (ICML), pages
+4277–4285, 2018.
+G. Roeder, Y. Wu, and D. K. Duvenaud. Sticking the landing: Simple, lower-variance gradient estimators
+for variational inference. In Advances in Neural Information Processing Systems (NeurIPS), 2017.
+D. B. Rubin. Using the sir algorithm to simulate posterior distributions. 1988. URL https://api.
+semanticscholar.org/CorpusID:115305396.
+Z. Shao, P. Wang, Q. Zhu, R. Xu, J. Song, X. Bi, H. Zhang, M. Zhang, Y. Li, Y. Wu, and D. Guo.
+DeepSeekMath: Pushing the limits of mathematical reasoning in open language models. arXiv
+preprint arXiv:2402.03300, 2024.
+W. Su, S. Boyd, and E. J. Candès. A differential equation for modeling nesterov’s accelerated gradient
+method: theory and insights. J. Mach. Learn. Res., 17(1):5312–5354, Jan. 2016. ISSN 1532-4435.
+T. Sypherd, M. Diaz, J. K. Cava, G. Dasarathy, P. Kairouz, and L. Sankar. A tunable loss function
+for robust classification: Calibration, landscape, and generalization. IEEE Trans. Inf. Theor., 68
+(9):6021–6051, Sept. 2022. ISSN 0018-9448. doi: 10.1109/TIT.2022.3169440. URL https:
+//doi.org/10.1109/TIT.2022.3169440.
+F. Tajwar, G. Zeng, Y. Zhou, Y. Song, D. Arora, Y. Jiang, J. Schneider, R. Salakhutdinov, H. Feng, and
+A. Zanette. Maximum likelihood reinforcement learning. 2026. URL https://arxiv.org/abs/
+2602.02710.
+G. Team, S. E. Abd, V. Aggarwal, R. Algayres, A. Andreev, O. Bachem, I. Ballantyne, C. Brick, V. Cărbune,
+M. Casbon, M. Chaturvedi, A. Chawla, V. Cotruta, A. Coucke, P. Culliton, R. Dadashi, L. Dixon,
+M. Elhawaty, U. Evci, C. Farabet, J. Ferret, F. Galgani, S. Girgin, J.-B. Grill, M. Grootendorst,
+J. Guo, C. Hardin, Y. He, S. M. Hernandez, O. Homburger, L. Hussenot, J. Ji, A. Joulin, A. Kamath,
+P. Kassraie, O. Lacombe, P. Lahoti, G. Liu, G. Martins, L. Martins, T. Matejovicova, R. Merhej,
+N. Momchev, S. Mondal, R. Mullins, S. R. Panyam, S. Pathak, S. Perrin, A. S. Pinto, E. Pot, A. Pouget,
+A. Ramé, S. Ramos, D. Reid, D. Rim, M. Rivière, K. Roth, L. Rouillard, O. Sanseviero, P. G. Sessa,
+14
+
+===== PAGE 15/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+S. Settle, D. Sinopalnikov, S. Smoot, P. Stanczyk, A. Steiner, L. Stewart, I. Tolstikhin, M. Tschannen,
+A. Tsitsulin, N. Vieillard, R. Wu, P. Xu, H. Yang, E. Yvinec, B. Zhang, L. Zhang, J. Zou, N. Aagnes,
+A. Abdelhamed, J. Adamek, S. Agrawal, S. Agrawal, I. Alabdulmohsin, J. B. Alayrac, U. Alon,
+C. Amarnath, A. Anand, C. Anastasiou, S. Ariafar, F.-X. Aubet, K. Axiotis, F. Barbero, J. Barral,
+A. Bendebury, U. Bergmann, S. Bileschi, K. Black, M. Blondel, S. Borgeaud, A. Bražinskas, R. Burnell,
+R. Busa-Fekete, M. Cai, D. Calandriello, G. Cameron, C. Caucheteux, R. Chaabouni, G. Chadha,
+J. Chan, B. J. Chen, J. Chen, L. Chen, X. Chen, D. Cheng, T. hsiang Chien, N. Chinaev, Y. Chou,
+Z. Chu, B. Coleman, P. Consul, S. Conway-Rahman, S. Crowell, D. Cutler, V. Dani, S. Daruki, A. Das,
+D. Deutsch, N. Dikkala, L. Ding, Q. Ding, S. Dodhia, K. Donhauser, T. Doshi, A. Dragan, A. Druinsky,
+S. Dua, Z. Egyed, D. Eisenbud, D. Eppens, C. Fan, B. Fatemi, Y. Fathullah, V. Feinberg, M. Ferev,
+S. Flennerhag, T. Fujimoto, J. G. Oliveira, I. Galatzer-Levy, J. Gante, S. Geisler, S. Ghosal, A. M. Girgis,
+T. von Glehn, A. Go, A. Gokhale, A. Grills, Y. Gu, M. Gupta, P. Gupta, G. Guruganesh, R. Hadsell,
+H. Harkous, J. Harlalka, D. Hassabis, A. Hauth, J. Heyward, A. Hosseini, C.-Y. Hsia, I.-H. Hsu,
+X. Huang, Y. Huang, K. Hui, A. Hutter, T. I, F. Iliopoulos, A. Jain, G. Jawahar, Z. Ji, Q. Jin, M. Johnson,
+K. Joshi, A. Kandoor, W.-C. Kang, K. Kavukcuoglu, M. Kazemi, K. Kenealy, A. Khalifa, P. Kirk,
+I. Korotkov, S. Kothawade, V. Kovalev, N. Kovelamudi, A. Kraft, R. Kumar, V. Kumar, H. Kuppam,
+J. Lannin, C.-Y. Lee, S. Lee, D. Lepikhin, A. Levkovitch, D. Li, Q. Li, V. Liévin, E. Lin, Z. Lin, C. Liu,
+T. Liu, T. Liu, X. Liu, I. Lobov, M. Lunayach, M. Ma, G. Madan, A. Maksai, E. Malmi, M. Matuszak,
+D. McDuff, G. Menghani, M. Mikuła, D. Mirylenka, K. Misiunas, V. Misra, A. Mitran, K. Mohamed,
+M. Mukha, E. Noland, J. O’Donnell, B. O’Donoghue, K. Olszewska, B. Orlando, W. Pan, R. Panigrahy,
+U. Parekh, N. Perez-Nieves, C. Park, E. Paskie, L. Peng, B. Petrini, S. Petrov, J. Pfeiffer, B. Piot,
+M. Plomecka, S. Poder, O. Ponce, A. Pramanik, D. Racz, A. Rajan, M. Ramanovich, A. Rao, M. Ritter,
+V. Rodrigues, E. Rosen, M. Rybiński, N. Sachdeva, M. E. Sander, R. Sathyanarayana, S. Savla,
+S. Schmidgall, T. Schuster, G. Scrivener, B. Seguin, A. Sellergren, A. Severyn, I. Shafran, D. Shah,
+B. Shahriari, Y. Shangguan, A. Shenoy, P. Shenoy, R. Shivanna, P. Sho, L. Spangher, W. Stokowiec,
+T. Strother, Y. Su, Y. Sun, M. Sundararajan, A. Tacchetti, M. H. Taege, P. Tafti, J. Tarbouriech,
+C. Tekur, S. Thakoor, R. Thapa, M. Traverse, L. Treven, T. Tu, C. T. Tung, Çağlar Ünlü, P. Veličković,
+M. P. Venkat, S. G. Venkatesh, V. Venkiteswaran, F. Visin, A. Vitvitskyi, K. Vodrahalli, W. Wang,
+X. Wang, T. Warkentin, J. Wassenberg, J. Wieting, C. Wu, L. Xiao, H. Xu, Y. Xu, F. Xue, A. Yadav,
+J. Yan, A. Yang, L. Yang, M.-H. Yang, Z. Ying, J. H. Yoo, M. Zadimoghaddam, S. Zafar, F. Zhang,
+J. Zhang, J. Zhang, X. Zhang, C. Zhao, D. Zhou, and C. Zou. Gemma 4 technical report, 2026. URL
+https://arxiv.org/abs/2607.02770.
+H. Trivedi, N. Balasubramanian, T. Khot, and A. Sabharwal. MuSiQue: Multihop questions via
+single-hop question composition. Transactions of the Association for Computational Linguistics, 2022.
+C. Tsallis. Possible generalization of boltzmann-gibbs statistics. Journal of Statistical Physics, 52:
+479–487, 1988. URL https://api.semanticscholar.org/CorpusID:16385640.
+G. Tucker, D. Lawson, S. Gu, and C. J. Maddison. Doubly reparameterized gradient estimators for
+Monte Carlo objectives. In International Conference on Learning Representations (ICLR), 2019.
+X. Wang, J. Wei, D. Schuurmans, Q. V. Le, E. H. Chi, S. Narang, A. Chowdhery, and D. Zhou. Self-
+consistency improves chain of thought reasoning in language models. In The Eleventh International
+Conference on Learning Representations, 2023. URL https://openreview.net/forum?id=
+1PL1NIMMrw.
+Z. Wang, D. Liu, C. Li, Y. Zhang, Z. Zhao, D. Chu, B. Wang, and D. Sui. Gradients must earn their
+influence: Unifying sft with generalized entropic objectives, 2026. URL https://arxiv.org/
+abs/2602.11424.
+15
+
+===== PAGE 16/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+J. Wei, X. Wang, D. Schuurmans, M. Bosma, B. Ichter, F. Xia, E. H. Chi, Q. V. Le, and D. Zhou.
+Chain-of-thought prompting elicits reasoning in large language models. In Proceedings of the 36th
+International Conference on Neural Information Processing Systems, NIPS ’22, Red Hook, NY, USA,
+2022. Curran Associates Inc. ISBN 9781713871088.
+X. Wen, J. Lou, Y. Liu, H. Lin, B. He, X. Han, L. Sun, Y. Lu, and D. Zhang. Coupled variational
+reinforcement learning for language model general reasoning, 2026. URL https://arxiv.org/
+abs/2512.12576.
+R. J. Williams. Simple statistical gradient-following algorithms for connectionist reinforcement
+learning. Mach. Learn., 8(3–4):229–256, May 1992. ISSN 0885-6125. doi: 10.1007/BF00992696.
+URL https://doi.org/10.1007/BF00992696.
+A. Yang, A. Li, B. Yang, B. Zhang, B. Hui, B. Zheng, B. Yu, C. Gao, C. Huang, C. Lv, C. Zheng, D. Liu,
+F. Zhou, F. Huang, F. Hu, H. Ge, H. Wei, H. Lin, J. Tang, J. Yang, J. Tu, J. Zhang, J. Yang, J. Yang,
+J. Zhou, J. Zhou, J. Lin, K. Dang, K. Bao, K. Yang, L. Yu, L. Deng, M. Li, M. Xue, M. Li, P. Zhang,
+P. Wang, Q. Zhu, R. Men, R. Gao, S. Liu, S. Luo, T. Li, T. Tang, W. Yin, X. Ren, X. Wang, X. Zhang,
+X. Ren, Y. Fan, Y. Su, Y. Zhang, Y. Zhang, Y. Wan, Y. Liu, Z. Wang, Z. Cui, Z. Zhang, Z. Zhou, and
+Z. Qiu. Qwen3 technical report, 2025. URL https://arxiv.org/abs/2505.09388.
+Z. Yang, P. Qi, S. Zhang, Y. Bengio, W. W. Cohen, R. Salakhutdinov, and C. D. Manning. HotpotQA: A
+dataset for diverse, explainable multi-hop question answering. In Conference on Empirical Methods
+in Natural Language Processing (EMNLP), 2018.
+Y. Yue, Z. Chen, R. Lu, A. Zhao, Z. Wang, Y. Yue, S. Song, and G. Huang. Does reinforcement learning
+really incentivize reasoning capacity in LLMs beyond the base model? In The Thirty-ninth Annual
+Conference on Neural Information Processing Systems, 2025. URL https://openreview.net/
+forum?id=4OsgYD7em5.
+E. Zelikman, Y. Wu, J. Mu, and N. D. Goodman. Star: self-taught reasoner bootstrapping reasoning
+with reasoning. In Proceedings of the 36th International Conference on Neural Information Processing
+Systems, NIPS ’22, Red Hook, NY, USA, 2022. Curran Associates Inc. ISBN 9781713871088.
+Z. Zhang and M. R. Sabuncu. Generalized cross entropy loss for training deep neural networks with
+noisy labels. In Proceedings of the 32nd International Conference on Neural Information Processing
+Systems, NIPS’18, page 8792–8802, Red Hook, NY, USA, 2018. Curran Associates Inc.
+X. Zhou, Z. Liu, A. Sims, H. Wang, T. Pang, C. Li, L. Wang, M. Lin, and C. Du. Reinforcing general
+reasoning without verifiers. In The Fourteenth International Conference on Learning Representations,
+2026. URL https://openreview.net/forum?id=nnwvwge40d.
+16
+
+===== PAGE 17/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+A. Extended Related Work
+𝑞-log losses and continua.
+The Tsallis 𝑞-logarithm originates in non-extensive statistical mechanics
+(Tsallis, 1988); escort distributions were studied by Beck and Schlögl (1993). Ferrari and Yang (2010)
+introduced maximum 𝐿𝑞-likelihood (MLqE), which reweights the score by 𝑓(𝑋; 𝜃)1−𝑞, trading a small
+loss of asymptotic efficiency for outlier robustness, and showed that its population minimizer is the
+escort distribution of order 1/𝑞(Theorem 2.1 is the categorical case); the PAFT gradient Equation (8) is
+the marginal-likelihood analog of this weighted score. Generalized cross-entropy (Zhang and Sabuncu,
+2018) and 𝛼-loss (Sypherd et al., 2022) are reparameterizations of ℓ𝑞for classification with noisy
+labels; Zhang and Sabuncu (2018) motivate generalized cross-entropy by the slow training of mean
+absolute error (𝑞=0) relative to cross-entropy (𝑞=1), a trade-off our cold-start and noise-fitting rates
+make precise. Concurrently, Wang et al. (2026) apply the deformed-log family at the token level for
+SFT; their token-level gate 𝑝𝛼is the single-token specialization of our example-level 𝑃−𝑞
+𝜽, but their 𝑝is
+an exact softmax probability whereas 𝑃𝜽is an intractable marginal. Tsallis entropy has also been used
+as a policy regularizer in RL (Lee et al., 2018; Nachum et al., 2018); we use it in the loss function
+rather than as a policy regularizer. Tajwar et al. (2026) concurrently propose MaxRL, an RL-to-ML
+continuum via Maclaurin truncation of log 𝑝; their estimator is unbiased for the truncated objective
+but exactly zero when no sample succeeds, while GARL targets the true 𝑞-loss and always has nonzero
+gradient since 𝑤𝑚> 0. The two continua connect the same endpoints by different paths: MaxRL’s
+truncation level sets the pass rate down to which maximum likelihood is reproduced, while 𝑞sets
+the amplification at every pass rate; Proposition B.5 shows that each ℓ𝑞averages MaxRL’s truncated
+objectives over a heavy-tailed truncation level.
+RL–MLE bridges and latent-variable training for reasoning.
+The RL-as-inference connection
+(Guu et al., 2017; Levine, 2018; Norouzi et al., 2016) treats MLE and RL as distinct frameworks; we
+embed them as endpoints of a single continuously parameterized family. Rényi variational inference
+(Li and Turner, 2016) provides a complementary continuum that tightens the ELBO toward −log 𝑃𝜽,
+the target 𝐽𝑄shares at 𝑞=1. On the latent-variable side, RLVR and GRPO (DeepSeek-AI, 2025;
+Shao et al., 2024) optimize expected reward; STaR (Zelikman et al., 2022) bootstraps reasoning
+by generating and filtering rationales; TRICE (Phan et al., 2023) and CoVRL (Wen et al., 2026)
+are ELBO-based variational methods at the 𝑞=1 pole (TRICE via MCMC-EM; CoVRL via composite
+prior-posterior with hybrid sampling); SPG (Ding and Soricut, 2017) samples from a reward-tilted
+proposal 𝑞𝜽(z | x, y) ∝𝑝𝜽(z | x) exp(𝑅(z | y)) for cold-start sequence-level RL, coinciding with the
+posterior under log-likelihood reward. At 𝑞=1, PAFT recovers SPG’s gradient and TRICE’s EM gradient
+update over posterior samples; CoVRL further hybridizes PAFT (posterior) with GARL (prior, IWAE)
+via composite sampling. STaR, by contrast, sits at the 𝑞=0 pole, as its authors’ derivation of it as an
+approximate policy gradient on the expected reward implies: in its on-policy form with sampled
+rationales, fine-tuning on the rationales that reach the correct answer is a hard-acceptance variant of
+PAFT’s importance resampling at 𝑞=0, with expected gradient ∇𝜽𝑃𝜽(Section E.2). Its rationalization
+step, which samples rationales with the answer as a hint for questions the model cannot yet solve,
+moves it toward the 𝑞=1 posterior on those questions. The 𝐽𝑄continuum extends these with the
+Ω(1/𝑝0) →Θ(log(1/𝑝0)) separation across 𝑞and the dual factorization through GARL.
+Convergence of policy gradient.
+Mei et al. (2020b) prove that exact policy gradient for tabular
+softmax policies converges at an 𝑂(1/𝑡) rate, with constants that depend on the problem and on the
+smallest probability of an optimal action during training, which they bound in terms of its initial
+value. Mei et al. (2020a) show that such trajectories are drawn toward suboptimal deterministic
+policies, a “softmax gravity well” that makes progress depend strongly on the initialization, and that
+17
+
+===== PAGE 18/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+softmax cross-entropy with one-hot labels converges more slowly than linearly (“softmax damping”),
+because near the one-hot label the squared gradient norm shrinks faster than the loss; this is the
+𝑝→1 regime that our escape analysis excludes (𝛿≤1/2). They mitigate both by replacing the
+softmax with an escort transform, which normalizes powers of the parameters’ magnitudes instead of
+their exponentials. Theorem 3.1 complements these results with a lower bound on the time to escape
+a small initial success probability, Ω(1/𝑝0) at 𝑞=0, for any differentiable model with a bounded score,
+and Theorem 3.2 shows that, when the score is also bounded away from zero, the per-example weight
+𝑃−𝑞
+𝜽shortens it to Θ(log(1/𝑝0)) at 𝑞=1. 𝐽𝑄thus changes the objective rather than the parameterization,
+keeping the softmax of a pretrained language model; the escort distribution of Theorem 2.1 is the
+minimizer of 𝐽𝑄, not a parameterization.
+Gradient estimators and verifier-free training.
+GARL recovers RB-REINFORCE (𝑞=0; Zhou et al.,
+2026) and the IWAE gradient (𝑞=1; Burda et al., 2015). Rainforth et al. (2018) showed IWAE’s
+inference-network gradient SNR shrinks as 𝑀grows, motivating doubly reparameterized variants
+(Roeder et al., 2017; Tucker et al., 2019); our bias expansion 𝑂(𝑞/𝑀𝑃𝑞
+𝜽) exposes a related phenomenon
+along the 𝐽𝑄continuum, with intermediate 𝑞balancing escape against estimator quality. Zhou et al.
+(2026) introduce VeriFree, the RB-REINFORCE estimator GARL extends; while Rao–Blackwellization
+reduces variance, Section 5 shows it does not address the cold-start escape bottleneck. Both GARL and
+PAFT are verifier-free across the 𝐽𝑄continuum. Finally, Yue et al. (2025) observed that RLVR narrows
+the reasoning capability boundary during training; our framework attributes this to mode-seeking at
+𝑞=0 (Corollary C.2), with PAFT (Section 4.2) an empirically more stable alternative to GARL with
+prompted inputs (Section 5).
+B. Proofs for Section 2: Setup and Background
+Proposition B.1 (RLVR connection). Under the conditional model of Section 2 and exact-match reward
+𝑅(ˆy, y∗) = 𝕀(ˆy = y∗), the expected reward equals 𝔼D[𝑃𝜽]; consequently 𝐽0(𝜽) = 1 −𝔼D[𝑃𝜽], and
+minimizing 𝐽0 is equivalent to maximizing expected reward.
+Proof. For a fixed example (x∗, y∗),
+𝔼
+z∼𝑝𝜽(·|x∗),ˆy∼𝑝𝜽(·|x∗,z)[𝑅(ˆy, y∗)] =
+∑︁
+z∈Z,y∈Y
+[︂
+𝑝𝜽(z | x∗) · 𝑝𝜽(y | x∗, z)𝕀(y = y∗)
+]︂
+.
+The indicator picks out the correct output, giving
+𝔼
+z∼𝑝𝜽(·|x∗),
+ˆy∼𝑝𝜽(·|x∗,z)
+[𝑅(ˆy, y∗)] =
+∑︁
+z∈Z
+𝑝𝜽(z | x∗)𝑝𝜽(y∗| x∗, z)
+= 𝑃𝜽.
+Taking an expectation over training examples from D, we have
+𝔼
+(x∗,y∗)∼D
+z∼𝑝𝜽(·|x∗),
+ˆy∼𝑝𝜽(·|x∗,z)
+[𝑅(ˆy, y∗)] =
+𝔼
+(x∗,y∗)∼D[𝑃𝜽].
+□
+18
+
+===== PAGE 19/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+Proposition B.2 (SFT on annotated rationales is an ELBO for the 𝑞=1 objective). Fix an example
+(x∗, y∗) with 𝑃𝜽> 0, and let 𝐴be a distribution over rationales z ∈Z (an annotation distribution)
+supported where 𝑝𝜽(z | x∗, y∗) > 0. Then
+𝔼
+z∼𝐴[−log 𝑝𝜽(z, y∗| x∗)]
+⏞                          ⏟⏟                          ⏞
+SFT loss on (x∗,z,y∗)
+= −log 𝑃𝜽
+⏞   ⏟⏟   ⏞
+𝑞=1 loss
++ KL(︁
+𝐴
+ 𝑝𝜽(· | x∗, y∗))︁+ H(𝐴),
+(10)
+where the entropy H(𝐴) does not depend on 𝜽. Consequently, (i) the SFT loss is an upper bound on the
+𝑞=1 loss −log 𝑃𝜽; equivalently, 𝔼z∼𝐴[log 𝑝𝜽(z, y∗| x∗)] + H(𝐴) is an evidence lower bound (ELBO) on
+log 𝑃𝜽with variational distribution 𝐴. (ii) The SFT gradient is −∇𝜽log 𝑃𝜽+ ∇𝜽KL(𝐴∥𝑝𝜽(· | x∗, y∗)); the
+KL gap vanishes iff 𝐴= 𝑝𝜽(· | x∗, y∗), in which case the SFT gradient equals −∇𝜽log 𝑃𝜽exactly.
+Proof. Fix (x∗, y∗) with 𝑃𝜽> 0 and write 𝜋𝜽(z) ≜𝑝𝜽(z | x∗, y∗) = 𝑝𝜽(z, y∗| x∗)/𝑃𝜽for the model’s
+posterior over rationales. The support condition on 𝐴makes every term below finite. For each z in the
+support of 𝐴, the chain rule gives
+−log 𝑝𝜽(z, y∗| x∗) = −log 𝑃𝜽−log 𝜋𝜽(z) = −log 𝑃𝜽+ log 𝐴(z)
+𝜋𝜽(z) −log 𝐴(z).
+Taking expectations under z ∼𝐴,
+𝔼
+z∼𝐴[−log 𝑝𝜽(z, y∗| x∗)] = −log 𝑃𝜽+ KL(𝐴∥𝜋𝜽) + H(𝐴),
+which is Equation (10); H(𝐴) = −𝔼z∼𝐴[log 𝐴(z)] does not involve 𝜽.
+(i) Since KL(𝐴∥𝜋𝜽) ≥0 and H(𝐴) ≥0, the SFT loss is at least −log 𝑃𝜽. Rearranging Equation (10),
+log 𝑃𝜽= 𝔼
+z∼𝐴[log 𝑝𝜽(z, y∗| x∗)] + H(𝐴) + KL(𝐴∥𝜋𝜽) ≥𝔼
+z∼𝐴[log 𝑝𝜽(z, y∗| x∗)] + H(𝐴),
+the evidence lower bound with variational distribution 𝐴; the same inequality follows from Jensen’s
+inequality applied to log 𝑃𝜽= log 𝔼z∼𝐴[𝑝𝜽(z, y∗| x∗)/𝐴(z)].
+(ii) Differentiating Equation (10) in 𝜽with 𝐴fixed,
+∇𝜽𝔼
+z∼𝐴[−log 𝑝𝜽(z, y∗| x∗)] = −∇𝜽log 𝑃𝜽+ ∇𝜽KL(𝐴∥𝜋𝜽),
+∇𝜽KL(𝐴∥𝜋𝜽) = −𝔼
+z∼𝐴[∇𝜽log 𝜋𝜽(z)].
+By Gibbs’ inequality the KL term vanishes iff 𝐴= 𝜋𝜽. When 𝐴= 𝜋𝜽at the current iterate,
+−𝔼z∼𝜋𝜽[∇𝜽log 𝜋𝜽(z)] = −∇𝜽
+∑︁
+z∈Z 𝜋𝜽(z) = 0 (for countably infinite Z, by dominated convergence),
+so the SFT gradient equals −∇𝜽log 𝑃𝜽exactly. Equivalently, ∇𝜽log 𝑃𝜽= 𝔼z∼𝜋𝜽[∇𝜽log 𝑝𝜽(z, y∗| x∗)]
+(Fisher’s identity), the posterior form of the gradient used in Equation (8).
+□
+Remark B.3 (The single-annotation case and cold-start escape). With one annotated rationale per
+example, 𝐴= 𝛿z∗, we have H(𝐴) = 0 and KL(𝛿z∗∥𝜋𝜽) = −log 𝜋𝜽(z∗), so Equation (10) reads
+−log 𝑝𝜽(z∗, y∗| x∗) = −log 𝑃𝜽−log 𝑝𝜽(z∗| x∗, y∗): the standard SFT loss is the 𝑞=1 loss plus a
+penalty on the posterior probability the model assigns to the annotated rationale. Under gradient
+flow, the SFT loss is a log-loss on the joint probability 𝑝𝜽(z∗, y∗| x∗). Theorems 3.1 and 3.2 are stated
+for gradient flow on −ln𝑞of any differentiable probability with bounded score and therefore apply
+to it verbatim with 𝑃𝜽replaced by the joint; since the joint is at most 𝑃𝜽, driving it to 𝛿drives the
+success probability to at least 𝛿. This is the sense in which the SFT stage of the SFT-then-RLVR pipeline
+escapes cold start at the 𝑞=1 rate (Section 3). The same penalty commits the model to the annotation
+whether or not it is correct, so annotation errors are fit rather than filtered.
+19
+
+===== PAGE 20/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+Remark B.4 (The no-annotation case: EM and PAFT at 𝑞=1). The KL gap in Equation (10) measures
+how far the annotations sit from the model’s own posterior over rationales; it is zero, and the ELBO is
+tight, exactly when 𝐴= 𝜋𝜽. Taking 𝐴to be the model posterior at the current iterate is therefore the
+natural choice when no annotations exist: by Proposition B.2(ii), an SFT step on posterior-sampled
+rationales follows the exact 𝑞=1 gradient −∇𝜽log 𝑃𝜽(Fisher’s identity; Equation (8)). With 𝐴frozen at
+an annotator, SFT is a generalized-EM M-step whose E-step never updates; with 𝐴re-tightened to the
+posterior at every iterate, it is the EM gradient update (Dempster et al., 1977), which PAFT recovers at
+𝑞=1 (Section 4.2, Section E.2): SFT with self-generated rationales. This is how the 𝑞=1 pole is realized
+in our no-annotation experiments (Section 5); PAFT at 𝑞< 1 keeps the same posterior-sampled SFT
+step and attenuates it by 𝑃1−𝑞
+𝜽
+(Proposition 2.2).
+Proposition B.5 (MaxRL connection). Fix an example and write 𝑃= 𝑃𝜽∈(0, 1]. Under exact-match
+reward, 𝑃is the pass rate, and pass@𝑘= 1 −(1 −𝑃)𝑘is the probability that at least one of 𝑘independent
+samples is correct. For 𝑇∈ℕ, let 𝐽(𝑇) (𝑃) = −∑︁𝑇
+𝑘=1(1 −𝑃)𝑘/𝑘be the truncated maximum-likelihood
+objective of MaxRL (Tajwar et al., 2026), so that 𝐽(1) (𝑃) = 𝑃−1 and 𝐽(𝑇) (𝑃) →log 𝑃as 𝑇→∞.
+For 𝑞∈[0, 1), let 𝑇𝑞be the index of the first success in independent trials where trial 𝑗succeeds with
+probability (1 −𝑞)/𝑗(a Sibuya distribution; 𝑇0 ≡1), so that
+Pr(𝑇𝑞> 𝑘) =
+𝑘
+∏︂
+𝑗=1
+(︂
+1 −1 −𝑞
+𝑗
+)︂
+=
+Γ(𝑘+ 𝑞)
+Γ(𝑞) Γ(𝑘+ 1) ∼𝑘−(1−𝑞)
+Γ(𝑞)
+(𝑘→∞).
+Then
+ln𝑞𝑃= 𝔼
+[︁
+𝐽(𝑇𝑞) (𝑃)
+]︁
+,
+∇𝜽ln𝑞𝑃= 𝔼
+[︁
+𝑤𝑇𝑞(𝑃)
+]︁
+∇𝜽𝑃,
+(11)
+where 𝑤𝑇(𝑃) = (︁1 −(1 −𝑃)𝑇)︁/𝑃≤min(𝑇, 1/𝑃) is the weight that 𝐽(𝑇) places on the RLVR gradient ∇𝜽𝑃.
+Equivalently, in MaxRL’s pass@𝑘expansion, ∇𝜽ln𝑞𝑃= ∑︁
+𝑘≥1
+Pr(𝑇𝑞≥𝑘)
+𝑘
+∇𝜽pass@𝑘: maximum likelihood
+(𝑞=1) weights every order 𝑘by 1/𝑘, 𝐽(𝑇) keeps the orders 𝑘≤𝑇, and ln𝑞𝑃keeps every order but tempers
+order 𝑘by Pr(𝑇𝑞≥𝑘) ∼𝑘−(1−𝑞)/Γ(𝑞).
+Proof. For 𝑥∈[0, 1) the binomial series gives (1 −𝑥)−𝑞= ∑︁
+𝑘≥0
+Γ(𝑘+𝑞)
+Γ(𝑞)Γ(𝑘+1) 𝑥𝑘. With 𝑥= 1 −𝑃,
+𝑃−𝑞=
+∑︁
+𝑘≥0
+Pr(𝑇𝑞> 𝑘) (1 −𝑃)𝑘= 𝔼
+[︂𝑇𝑞−1
+∑︁
+𝑘=0
+(1 −𝑃)𝑘]︂
+= 𝔼
+[︁
+𝑤𝑇𝑞(𝑃)
+]︁
+,
+exchanging sum and expectation by Tonelli’s theorem (all terms are nonnegative). Since
+𝑑
+𝑑𝑃ln𝑞𝑃= 𝑃−𝑞
+and
+𝑑
+𝑑𝑃𝐽(𝑇) (𝑃) = 𝑤𝑇(𝑃), the chain rule gives the gradient identity. Both ln𝑞𝑃and 𝐽(𝑇) (𝑃) vanish at
+𝑃= 1, so integrating over [𝑃, 1] (again by Tonelli) gives ln𝑞𝑃= 𝔼[𝐽(𝑇𝑞) (𝑃)]. The pass@𝑘form follows
+from ∇𝜽pass@𝑘= 𝑘(1 −𝑃)𝑘−1∇𝜽𝑃. Finally, Pr(𝑇𝑞> 𝑘) is a valid survival function: it equals 1 at 𝑘= 0,
+the ratio Pr(𝑇𝑞> 𝑘+ 1)/Pr(𝑇𝑞> 𝑘) = (𝑘+ 𝑞)/(𝑘+ 1) is below 1, and it tends to 0 for 𝑞< 1; the tail
+follows from Γ(𝑘+ 𝑞)/Γ(𝑘+ 1) ∼𝑘𝑞−1.
+□
+Commitment is therefore the tail index of a random truncation level. MaxRL fixes the truncation
+level, which reproduces maximum likelihood for pass rates above about 1/𝑇, where 𝑤𝑇(𝑃) ≈1/𝑃,
+and caps the weight at 𝑇below; ℓ𝑞averages over heavy-tailed truncation levels and keeps weight
+on the high-order terms that carry rare successes at every 𝑃. No fixed 𝑇yields an intermediate 𝑞,
+since 𝑤𝑇≤𝑇is bounded while 𝑃−𝑞is not. At a pass rate 𝑃≪1/𝑇, 𝐽(𝑇) applies the same amplification
+as ℓ𝑞with 𝑞= ln 𝑤𝑇(𝑃)/ln(1/𝑃) ≈ln𝑇/ln(1/𝑃): with 𝑇= 32 samples and the cold-start pass rates of
+Figure 1 (10−36 ≤𝑃≤10−19), this is 𝑞< 0.08, far below 𝑞= 0.75, the lowest value that escapes cold
+start for Qwen 3 0.6B (Table 1).
+20
+
+===== PAGE 21/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+C. Proofs for Section 2: Loss Landscape
+Proposition C.1 (Dispersion penalty). For 𝑞> 0, 𝐽𝑄(𝜽, 𝑞) ≥−ln𝑞(¯𝑃), where ¯𝑃≜𝔼(x∗,y∗)∼D[𝑃𝜽] is the
+mean success probability across examples, with equality if and only if 𝑃𝜽is constant across all examples
+in D.
+Proof. For 𝑞> 0, the function ℎ𝑞(𝑢) = −ln𝑞(𝑢) = 1−𝑢1−𝑞
+1−𝑞
+is strictly convex on (0, 1], since ℎ′′
+𝑞(𝑢) =
+𝑞𝑢−𝑞−1 > 0. Applying Jensen’s inequality:
+𝐽𝑄(𝜽, 𝑞) =
+𝔼
+(x∗,y∗)∼D[ℎ𝑞(𝑃𝜽)]
+≥ℎ𝑞
+(︁
+𝔼
+(x∗,y∗)∼D[𝑃𝜽])︁= −ln𝑞(¯𝑃),
+with equality iff 𝑃𝜽is constant across all examples.
+□
+Theorem 2.1. [Minimizers of 𝐽𝑄in the categorical model] For 𝑞∈(0, 1], the unique minimizer of
+𝐽𝑄(𝜃, 𝑞) = ∑︁
+𝑘𝛼𝑘(−ln𝑞𝜃𝑘) over 𝜃∈Δ𝐾is 𝜃∗
+𝑘(𝑞) =
+𝛼
+1/𝑞
+𝑘
+∑︁
+𝑘′ 𝛼
+1/𝑞
+𝑘′
+. For 𝑞= 0, any vertex 𝑒𝑗with 𝑗∈argmax𝑘𝛼𝑘is
+optimal.
+Proof. Case 𝑞∈(0, 1]. Since ℎ𝑞is strictly convex for 𝑞> 0, the objective is strictly convex on the
+interior of Δ𝐾, and the minimizer is unique. Since all 𝛼𝑗> 0, the minimizer lies in the interior (any
+boundary point has infinite loss for 𝑞= 1 and suboptimal loss for 𝑞< 1), so we can use Lagrange
+multipliers for the equality constraint ∑︁
+𝑗𝜃𝑗= 1:
+−𝛼𝑗𝜃−𝑞
+𝑗
+−𝜆= 0
+=⇒
+𝛼𝑗𝜃−𝑞
+𝑗
+= 𝜇
+for all 𝑗,
+where 𝜇≜−𝜆> 0. Solving: 𝜃𝑗= (𝛼𝑗/𝜇)1/𝑞. The constraint ∑︁
+𝑗𝜃𝑗= 1 yields 𝜇1/𝑞= ∑︁
+𝑘𝛼1/𝑞
+𝑘, giving
+𝜃∗
+𝑗(𝑞) = 𝛼1/𝑞
+𝑗
+/∑︁
+𝑘𝛼1/𝑞
+𝑘
+as in Theorem 2.1.
+Case 𝑞= 0. The objective 𝐽𝑄(𝜽, 0) = 1 −∑︁
+𝑗𝛼𝑗𝜃𝑗is linear, minimized at any vertex 𝑒𝑗with
+𝑗∈argmax𝑘𝛼𝑘.
+□
+Corollary C.2 (Endpoint behavior and monotone sharpening). Under the categorical model:
+1. Density-estimation pole (𝑞= 1): 𝜃∗
+𝑗(1) = 𝛼𝑗. The model exactly recovers the data distribution.
+2. Exploitation pole (𝑞→0+): assuming a unique mode 𝑗∗= argmax𝑘𝛼𝑘, 𝜃∗
+𝑗(𝑞) →𝕀( 𝑗= 𝑗∗). The
+model concentrates all mass on the most frequent output.
+3. Monotone sharpening: for 0 < 𝑞′ < 𝑞≤1 and 𝛼𝑗> 𝛼𝑘, 𝜃∗
+𝑗(𝑞′)/𝜃∗
+𝑘(𝑞′) > 𝜃∗
+𝑗(𝑞)/𝜃∗
+𝑘(𝑞).
+Proof. Part (1): 1/𝑞= 1. Part (2): (𝛼𝑗/𝛼𝑗∗)1/𝑞→0 for 𝑗≠𝑗∗. Part (3): 𝜃∗
+𝑗/𝜃∗
+𝑘= (𝛼𝑗/𝛼𝑘)1/𝑞, increasing in
+1/𝑞.
+□
+Corollary C.3 (Propriety). The Tsallis 𝑞-logarithmic scoring rule is strictly proper if and only if 𝑞= 1.
+Proof. By Theorem 2.1, the maximizer of 𝔼𝑦∼𝛼[ln𝑞(𝜃𝑦)] is 𝜃∗
+𝑗∝𝛼1/𝑞
+𝑗
+, which equals 𝛼iff 𝑞= 1. For
+𝑞∈(0, 1) the true distribution 𝛼is not even a maximizer (the rule is not proper at all), let alone the
+unique one.
+□
+The robustness counterpart under label noise — both static (where the escort minimizer concen-
+trates) and dynamic (how fast the model gets there) — appears in Section D.5.
+21
+
+===== PAGE 22/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+D. Proofs for Section 3: Commitment Dynamics under Gradient Flow
+D.1. Warm-up: exact analysis on the sigmoid model
+Before proving the general results, we work through the scalar sigmoid model 𝑃(𝜃) = 𝜎(𝜃) = (1+𝑒−𝜃)−1
+as a warm-up. This model admits exact closed-form escape times that validate the Θ(·) bounds in
+Theorem 3.2.
+Under gradient flow on ℓ𝑞(𝜃) = −ln𝑞(𝜎(𝜃)), the parameter evolves as ¤𝜃= 𝑃(𝜃)−𝑞𝑃′(𝜃). Since
+𝑃′(𝜃) = 𝑃(𝜃)(1 −𝑃(𝜃)), the chain rule gives:
+¤𝑝= [𝑃′(𝜃)]2𝑃(𝜃)−𝑞= 𝑝2−𝑞(1 −𝑝)2.
+This is a special case of the general dynamics (Equation (3)) with score norm ∥𝑠(𝜃)∥2 = (1 −𝑝)2,
+which satisfies ∥𝑠∥2 ∈[(1 −𝛿)2, 1] on 𝑝∈[𝑝0, 𝛿] — confirming the bounded score assumption.
+The separable ODE gives the exact escape time:
+𝑇𝑞(𝑝0, 𝛿) =
+∫
+𝛿
+𝑝0
+𝑑𝑢
+𝑢2−𝑞(1 −𝑢)2 .
+(12)
+We evaluate this integral using a dominant/remainder decomposition. Write (1 −𝑢)−2 = 1 + 𝑟(𝑢)
+where 𝑟(𝑢) = 2𝑢−𝑢2
+(1−𝑢)2 . On 𝑢∈[0, 𝛿] with 𝛿≤1/2, we have 0 ≤𝑟(𝑢) ≤8𝑢. Substituting and distributing:
+𝑇𝑞(𝑝0, 𝛿) =
+∫
+𝛿
+𝑝0
+𝑑𝑢
+𝑢2−𝑞
+⏞     ⏟⏟     ⏞
+dominant
++
+∫
+𝛿
+𝑝0
+𝑟(𝑢)
+𝑢2−𝑞𝑑𝑢
+⏞         ⏟⏟         ⏞
+remainder
+.
+Case 𝑞∈(0, 1). The dominant integral evaluates to
+𝑝−(1−𝑞)
+0
+−𝛿−(1−𝑞)
+1−𝑞
+=
+𝑝−(1−𝑞)
+0
+1−𝑞(1+ 𝑜(1)). The remainder
+satisfies 0 ≤
+∫
+𝑟(𝑢) 𝑢−(2−𝑞) 𝑑𝑢≤8
+∫
+𝑢𝑞−1 𝑑𝑢= 8𝛿𝑞
+𝑞, a constant. So the remainder is negligible and
+𝑇𝑞=
+𝑝−(1−𝑞)
+0
+1−𝑞(1 + 𝑜(1)).
+Case 𝑞= 0. The dominant integral gives 1
+𝑝0 (1+𝑜(1)). The remainder is 𝑂(log(1/𝑝0)), still negligible
+compared to 1/𝑝0. So 𝑇0 = 1
+𝑝0 (1 + 𝑜(1)).
+Case 𝑞= 1. The dominant integral is log(1/𝑝0) + log 𝛿. The remainder satisfies
+∫
+𝑟(𝑢) 𝑢−1 𝑑𝑢≤
+8(𝛿−𝑝0) = 𝑂(1). So 𝑇1 = log(1/𝑝0)(1 + 𝑜(1)).
+Note that the sigmoid model yields exact 1 + 𝑜(1) asymptotics (not just Θ(·)) because ∥𝑠∥2 =
+(1 −𝑝)2 →1 as 𝑝→0, so the score norm converges to a known constant. This is stronger than the
+general theorem, which only assumes bounded score norms.
+D.2. Proof of Theorem 3.1: Exploitation is provably slow
+Theorem 3.1. [Exploitation is provably slow] Let 𝜽∈ℝ𝑑parameterize any differentiable model. Consider
+gradient flow on ℓ𝑞(𝜽) = −ln𝑞(𝑃𝜽), starting from 𝑝0 = 𝑃𝜽(0) ∈(0, 1/2) with fixed target 𝛿∈(𝑝0, 1/2].
+Suppose ∥𝑠(𝜽(𝑡))∥≤𝐶∈ℝ. Then as 𝑝0 →0:
+𝑇𝑞(𝑝0, 𝛿) = Ω
+(︄
+𝑝−(1−𝑞)
+0
+1 −𝑞
+)︄
+for 𝑞∈[0, 1),
+𝑇1(𝑝0, 𝛿) = Ω
+(︃
+log 1
+𝑝0
+)︃
+.
+22
+
+===== PAGE 23/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+Proof. From Equation (3), ¤𝑝= 𝑝2−𝑞∥𝑠(𝜽)∥2 ≤𝐶2 𝑝2−𝑞. By the ODE comparison principle (since
+𝑢↦→𝑢2−𝑞is nondecreasing on (0, 1]), 𝑝(𝑡) ≤𝑝∗(𝑡) where 𝑝∗solves ¤𝑝∗= 𝐶2(𝑝∗)2−𝑞with 𝑝∗(0) = 𝑝0. So
+𝑝reaches 𝛿no sooner than 𝑝∗:
+𝑇𝑞≥1
+𝐶2
+∫
+𝛿
+𝑝0
+𝑑𝑢
+𝑢2−𝑞.
+For 𝑞∈[0, 1), the integral evaluates to
+𝑝−(1−𝑞)
+0
+−𝛿−(1−𝑞)
+1−𝑞
+=
+𝑝−(1−𝑞)
+0
+1−𝑞(1 + 𝑜(1)), giving 𝑇𝑞= Ω(𝑝−(1−𝑞)
+0
+/(1 −𝑞)).
+For 𝑞= 1, the integral is log(𝛿/𝑝0) = log(1/𝑝0)(1 + 𝑜(1)), giving 𝑇1 = Ω(log(1/𝑝0)).
+□
+D.3. Proof of Theorem 3.2: Tight cold-start escape rates
+Theorem 3.2. [Tight cold-start escape rates] Under the same setup as Theorem 3.1, suppose additionally
+that ∥𝑠(𝜽(𝑡))∥≥𝑐> 0 throughout the trajectory. Then as 𝑝0 →0,
+𝑇𝑞(𝑝0, 𝛿) = Θ
+(︃
+𝑝−(1−𝑞)
+0
+1−𝑞
+)︃
+for 𝑞∈[0, 1),
+𝑇1(𝑝0, 𝛿) = Θ
+(︂
+log 1
+𝑝0
+)︂
+,
+and consequently 𝑇𝑞(𝑝0,𝛿)/𝑇𝑞′ (𝑝0,𝛿) →∞for any 𝑞< 𝑞′ ≤1.
+Proof. The lower bound on time (Ω) follows from Theorem 3.1. For the upper bound, the additional
+assumption ∥𝑠∥≥𝑐> 0 gives ¤𝑝≥𝑐2 𝑝2−𝑞; by the ODE comparison principle, 𝑝(𝑡) ≥𝑝∗(𝑡) where 𝑝∗
+solves ¤𝑝∗= 𝑐2(𝑝∗)2−𝑞, so 𝑝reaches 𝛿no later than 𝑝∗:
+𝑇𝑞≤1
+𝑐2
+∫
+𝛿
+𝑝0
+𝑑𝑢
+𝑢2−𝑞.
+This integral evaluates to
+𝑝−(1−𝑞)
+0
+1−𝑞(1 + 𝑜(1)) for 𝑞∈[0, 1) and log(1/𝑝0)(1 + 𝑜(1)) for 𝑞= 1. Combined
+with the lower bound, 𝑇𝑞= Θ(𝑝−(1−𝑞)
+0
+/(1 −𝑞)) for 𝑞< 1 and 𝑇1 = Θ(log(1/𝑝0)).
+Speedup ratio. For 𝑞< 𝑞′ < 1: 𝑇𝑞/𝑇𝑞′ = Θ(𝑝−(𝑞′−𝑞)
+0
+) →∞. For 𝑞< 1 and 𝑞′ = 1: 𝑇𝑞/𝑇1 =
+Θ(𝑝−(1−𝑞)
+0
+/log(1/𝑝0)) →∞.
+□
+D.4. The lower bound under interference and discrete steps
+Theorem 3.1 tracks one example under gradient flow. Both simplifications are conservative for this
+lower bound: interference between examples and discrete, choppy minibatch updates cannot beat
+the single-example speed limit ¤𝑝≤𝐶2𝑝2−𝑞of Equation (3).
+Consider 𝑁training examples with success probabilities 𝑃𝑖≜𝑃𝜽(x∗
+𝑖, y∗
+𝑖), scores 𝑠𝑖≜∇𝜽log 𝑃𝑖
+satisfying ∥𝑠𝑖∥≤𝐶along the trajectory, and 𝑝max ≜max𝑖𝑃𝑖. By Proposition 2.2, a gradient step on
+𝐽𝑄restricted to a minibatch 𝐵⊆{1, . . . , 𝑁} moves 𝜽along d𝐵≜
+1
+|𝐵|
+∑︁
+𝑗∈𝐵𝑃−𝑞
+𝑗∇𝜽𝑃𝑗. Since ∥∇𝜽𝑃𝑗∥=
+𝑃𝑗∥𝑠𝑗∥≤𝐶𝑃𝑗and 𝑃1−𝑞
+𝑗
+≤𝑝1−𝑞
+max for 𝑞≤1, Cauchy–Schwarz gives, for every example 𝑖,
+∇𝜽𝑃𝑖· d𝐵≤
+1
+|𝐵|
+∑︁
+𝑗∈𝐵
+𝑃−𝑞
+𝑗
+∥∇𝜽𝑃𝑖∥∥∇𝜽𝑃𝑗∥≤𝐶2𝑝2−𝑞
+max,
+∥d𝐵∥≤𝐶𝑝1−𝑞
+max.
+(13)
+Each example’s push on 𝑃𝑖is capped by the size of its own gradient, which is small at cold start:
+alignment between examples can redistribute gradient mass but not create it. The bound is attained
+only when all gradients are positively parallel with scores at the cap; any misalignment lowers it.
+23
+
+===== PAGE 24/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+Proposition D.1 (Interference cannot beat the single-example bound). Under full-batch gradient
+flow ¤𝜽= d{1,...,𝑁} on 𝐽𝑄with 𝑝max(0) < 𝛿≤1/2, no example reaches success probability 𝛿before time
+1
+𝐶2
+∫𝛿
+𝑝max(0) 𝑢−(2−𝑞) 𝑑𝑢, the bound of Theorem 3.1 at the easiest example’s initial probability.
+Proof. Every example attaining the maximum at time 𝑡has ¤𝑃𝑖≤𝐶2𝑝2−𝑞
+max by Equation (13). As
+a maximum of finitely many 𝐶1 functions, 𝑝max has upper right Dini derivative 𝐷+𝑝max(𝑡) =
+max𝑖:𝑃𝑖(𝑡)=𝑝max(𝑡) ¤𝑃𝑖(𝑡) ≤𝐶2𝑝max(𝑡)2−𝑞. Hence 𝐺(𝑡) ≜
+∫𝑝max(𝑡)
+𝑝max(0) 𝑢−(2−𝑞) 𝑑𝑢is continuous with 𝐷+𝐺≤𝐶2,
+so 𝐺(𝑡) ≤𝐶2𝑡; at the first time 𝑝max(𝑡) = 𝛿, 𝐺(𝑡) =
+∫𝛿
+𝑝max(0) 𝑢−(2−𝑞) 𝑑𝑢.
+□
+Proposition D.2 (Discrete minibatch steps cannot beat it either). Let 𝜽𝑘+1 = 𝜽𝑘+ 𝜂d𝐵𝑘for a step size
+𝜂> 0 and any sequence of minibatches 𝐵𝑘⊆{1, . . . , 𝑁}, with exact per-example gradients. Suppose
+each ∇𝜽𝑃𝑖is 𝐿-Lipschitz, let 𝑝0 be the value of 𝑝max at 𝜽0, and let 𝜂≤2𝑝𝑞
+0/𝐿. Then the first step 𝐾at
+which some example reaches 𝛿satisfies 𝐾≥
+1
+2𝜂𝐶2
+∫𝛿
+𝑝0 𝑢−(2−𝑞) 𝑑𝑢: the elapsed time 𝜂𝐾is at least half the
+gradient-flow bound. At 𝑞= 0 the step-size condition can be dropped by replacing the factor 2 with
+1 + 𝐿𝜂/2.
+Proof. Write 𝑝𝑘≜𝑝max(𝜽𝑘). 𝐿-smoothness and Equation (13) give, for every example, 𝑃𝑖(𝜽𝑘+1) ≤
+𝑃𝑖(𝜽𝑘) + 𝜂∇𝜽𝑃𝑖· d𝐵𝑘+ 𝐿
+2𝜂2∥d𝐵𝑘∥2 ≤𝑝𝑘+ 𝑓(𝑝𝑘) with 𝑓(𝑢) ≜𝜂𝐶2𝑢2−𝑞(︁1 + 𝐿𝜂
+2 𝑢−𝑞)︁. The iterates need not
+increase monotonically, so we track the running maximum 𝑢𝑘≜max𝑗≤𝑘𝑝𝑗: since 𝑓is nonnegative
+and nondecreasing for 𝑞≤1, 𝑢𝑘+1 ≤𝑢𝑘+ 𝑓(𝑢𝑘), and since 𝑢𝑘≥𝑝0, the step-size condition gives
+𝑓(𝑢𝑘) ≤2𝜂𝐶2𝑢2−𝑞
+𝑘
+. As 𝑢−(2−𝑞) is decreasing,
+∫𝑢𝑘+1
+𝑢𝑘
+𝑢−(2−𝑞) 𝑑𝑢≤(𝑢𝑘+1 −𝑢𝑘) 𝑢−(2−𝑞)
+𝑘
+≤2𝜂𝐶2. Summing
+over 𝑘< 𝐾, with 𝑢0 = 𝑝0 and 𝑢𝐾≥𝛿, gives
+∫𝛿
+𝑝0 𝑢−(2−𝑞) 𝑑𝑢≤2𝜂𝐶2𝐾.
+□
+Because the argument bounds the progress of each step, it holds for every minibatch sequence,
+including non-monotone (choppy) trajectories, where dips in 𝑝only delay escape. It concerns the
+lower bound only: the matching upper bound of Theorem 3.2 does not extend to many examples,
+since conflicting examples can slow escape at every 𝑞. Instead, we provide empirical evidence of
+achievability at dataset scale (Table 1).
+D.5. Noise-fitting rate under symmetric label noise
+The cold-start escape rates (Theorems 3.1 and 3.2) measure how fast the model commits to correct
+supervision under the 𝐽𝑄amplification 𝑃−𝑞
+𝜽. The symmetric question is how fast the model commits to
+incorrect supervision: the same amplification drives both, giving the following dynamical formulation
+of robustness under label noise.
+Noise-contamination setup.
+We work with a two-label categorical model, chosen to expose the
+mechanism in the simplest possible setting. For a single input x∗, the model predicts one of two labels
+{𝑐, 𝑘} with probabilities 𝑝𝜽(𝑐| x∗) = 𝑝and 𝑝𝜽(𝑘| x∗) = 1 −𝑝. We instantiate the parameterization
+with the sigmoid 𝑝= 𝜎(𝜃) used in Section D.1, under which 𝑠≜∇𝜃log 𝑝= ˜𝑝and ∥𝑠∥2 = ˜𝑝2. The target
+label is corrupted: with probability 1 −𝜖it equals the clean value 𝑐, and with probability 𝜖∈(0, 1/2) it
+flips to the noise value 𝑘, giving ˜𝛼= (1 −𝜖, 𝜖). The restriction to two labels is cosmetic: in the 𝑁-label
+categorical model with symmetric noise ˜𝛼= (1 −𝜖)𝛼+ 𝜖· Unif, conditioning on the two-subset { 𝑗∗, 𝑘}
+containing the clean mode 𝑗∗and any fixed wrong label 𝑘reduces to this binary setting.
+Let 𝑝(𝑡) = 𝑝𝜽(𝑐| x∗) denote the clean-mode probability under gradient flow on 𝐽𝑄(𝜽) =
+𝔼𝑦∼˜𝛼[ℓ𝑞(𝑝𝜽(𝑦| x∗))], and let ˜𝑝(𝑡) = 1 −𝑝(𝑡) denote the noise contamination. The cold-start analysis
+24
+
+===== PAGE 25/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+(Theorem 3.2) assumed a non-vanishing score ∥𝑠∥≥𝑐∗> 0; the analogous lower bound fails near
+𝑝= 1, where the sigmoid score vanishes linearly in ˜𝑝, so we substitute the actual scaling ∥𝑠∥2 = ˜𝑝2
+rather than treating ∥𝑠∥as a constant.
+The escort asymptote.
+Differentiating 𝐽(𝑝) = (1−𝜖)ℓ𝑞(𝑝)+𝜖ℓ𝑞(1−𝑝) gives 𝐽′(𝑝) = −(1−𝜖)𝑝−𝑞+𝜖˜𝑝−𝑞.
+Gradient flow on the sigmoid yields
+¤˜𝑝= −¤𝑝= [𝜖˜𝑝−𝑞−(1 −𝜖)(1 −˜𝑝)−𝑞] 𝑝2 ˜𝑝2.
+(14)
+For 𝑞> 0, the dynamics have a unique stable equilibrium at
+˜𝑝∗(𝑞) = (𝜖/(1 −𝜖))1/𝑞(1 + 𝑜(1))
+as 𝜖→0,
+(15)
+obtained by solving 𝐽′(𝑝) = 0 (∥𝑠∥2 cancels at equilibrium, so ˜𝑝∗(𝑞) does not depend on the parame-
+terization). This equilibrium coincides with the static escort minimizer from Theorem 2.1 applied
+to ˜𝛼: at 𝑞= 1, ˜𝑝∗(1) = 𝜖(the model fits observed noise exactly); as 𝑞→0, ˜𝑝∗(𝑞) →0 (the model
+concentrates on the clean mode, paralleling Corollary C.2). The escort is both where 𝐽𝑄is minimized
+(static) and where gradient flow converges (dynamic).
+The noise-to-clean ratio 𝜖˜𝑝−𝑞/[(1 −𝜖)(1 −˜𝑝)−𝑞] is monotone decreasing in ˜𝑝on (0, 1): it diverges
+as ˜𝑝→0 (noise term dominates near the clean mode), equals 1 at ˜𝑝= ˜𝑝∗(𝑞) (equilibrium), and
+vanishes as ˜𝑝→1. So for ˜𝑝≪˜𝑝∗(𝑞) — the regime of small noise contamination — the noise term in
+Equation (14) dominates by an arbitrarily large factor. This drives the asymptotic scaling.
+Proposition D.3 (Noise-fitting rate). Fix 𝑞∈(0, 1]. Under the setup above, starting from ˜𝑝(0) = ˜𝑝0
+with ˜𝑝0 ≪˜𝑝∗(𝑞), the time 𝑇noise
+𝑞
+(˜𝑝0) to reach a fixed target 𝜂(with ˜𝑝0 ≪𝜂≤˜𝑝∗(𝑞), 𝜂independent of
+˜𝑝0) satisfies, as ˜𝑝0 →0:
+𝑇noise
+𝑞
+(˜𝑝0) = Θ
+(︄
+˜𝑝−(1−𝑞)
+0
+(1 −𝑞) 𝜖
+)︄
+for 𝑞∈(0, 1),
+𝑇noise
+1
+(˜𝑝0) = Θ
+(︃log(1/˜𝑝0)
+𝜖
+)︃
+.
+(16)
+The speedup ratio for 0 < 𝑞< 𝑞′ ≤1 diverges: 𝑇noise
+𝑞
+(˜𝑝0)/𝑇noise
+𝑞′
+(˜𝑝0) = Θ(˜𝑝−(𝑞′−𝑞)
+0
+) →∞as ˜𝑝0 →0. At
+𝑞= 0, adopting the convention ˜𝑝0 ≡1, the dynamics Equation (14) reduce to ¤˜𝑝= −(1 −2𝜖) 𝑝2 ˜𝑝2 < 0
+everywhere (for 𝜖< 1/2), so any positive ˜𝑝0 decays monotonically toward 0: 𝑇noise
+0
+(˜𝑝0) = ∞for any
+target 𝜂> ˜𝑝0.
+Proof. By the noise-to-clean monotonicity established above, for any 𝐾> 1 there exists ˜𝑝𝐾(𝑞) =
+𝐾−1/𝑞˜𝑝∗(𝑞)(1 + 𝑜(1)) such that for ˜𝑝≤˜𝑝𝐾, the noise term in Equation (14) exceeds 𝐾times the clean
+term. Combined with 𝑝= 1 −˜𝑝→1 as ˜𝑝→0 and ∥𝑠∥2 = ˜𝑝2:
+¤˜𝑝∈
+[︁
+(1 −1
+𝐾) 𝜖˜𝑝2−𝑞(1 + 𝑜(1)), 𝜖˜𝑝2−𝑞]︁
+.
+Fix any 𝐾> 1 (e.g., 𝐾= 2). Separating variables, ˜𝑝𝑞−2 𝑑˜𝑝= Θ(𝜖) 𝑑𝑡. For 𝑞∈(0, 1), integrating from ˜𝑝0
+to 𝜂with ˜𝑝0 ≪𝜂≤˜𝑝𝐾(𝑞) gives
+˜𝑝−(1−𝑞)
+0
+−𝜂−(1−𝑞)
+1 −𝑞
+= Θ(𝜖𝑇),
+so 𝑇noise
+𝑞
+(˜𝑝0) = Θ(˜𝑝−(1−𝑞)
+0
+/((1 −𝑞)𝜖)) as ˜𝑝0 →0. (The integral from exactly ˜𝑝0 = 0 diverges for 𝑞≤1,
+so a positive starting contamination is required.) For 𝑞= 1, ¤˜𝑝= Θ(𝜖˜𝑝) gives ˜𝑝(𝑡) = ˜𝑝0 exp(Θ(𝜖𝑡)),
+so 𝑇noise
+1
+(˜𝑝0) = Θ(log(𝜂/˜𝑝0)/𝜖) = Θ(log(1/˜𝑝0)/𝜖). The speedup ratio 𝑇𝑞/𝑇𝑞′ = Θ(˜𝑝−(𝑞′−𝑞)
+0
+) diverges for
+𝑞< 𝑞′ ≤1 as ˜𝑝0 →0.
+□
+25
+
+===== PAGE 26/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+Structural parallel with cold-start escape.
+Theorem 3.2 gives 𝑇escape
+𝑞
+(𝑝0) = Θ(𝑝−(1−𝑞)
+0
+/(1 −𝑞))
+for 𝑞< 1 and Θ(log(1/𝑝0)) at 𝑞=1, with speedup ratio Θ(𝑝−(𝑞′−𝑞)
+0
+). Proposition D.3 gives 𝑇noise
+𝑞
+(˜𝑝0) =
+Θ(˜𝑝−(1−𝑞)
+0
+/((1 −𝑞)𝜖)) and Θ(log(1/˜𝑝0)/𝜖), with speedup ratio Θ(˜𝑝−(𝑞′−𝑞)
+0
+) — the exact dual: same
+exponent in the small starting probability (𝑝0 for cold-start escape from clean, ˜𝑝0 for noise-fitting
+escape from corruption), with the noise rate 𝜖as the only additional rate factor. The same 𝑃−𝑞
+𝜽
+amplification accelerates commitment to clean and corrupted supervision by the same multiplicative
+factor. Static mode-seeking (Corollary C.2) is recovered as the 𝑡→∞limit of Equation (14): ˜𝑝(𝑡) →
+˜𝑝∗(𝑞) →0 as 𝑞→0.
+D.6. Near-optimality convergence (supplementary result)
+Proposition D.4 (Near-optimality convergence is 𝑞-independent). Suppose that near optimality,
+∥𝑠(𝜽)∥2 depends on 𝜽only through 𝑃𝜽(i.e., ∥𝑠(𝜽)∥2 = ℎ(𝑃𝜽) for some function ℎ). Then for 𝜖0 ≪1 and
+𝜖1 < 𝜖0, the time to improve from 𝑃𝜽= 1 −𝜖0 to 𝑃𝜽= 1 −𝜖1 satisfies
+𝑇𝑞(1 −𝜖0, 1 −𝜖1) = 𝑇𝑞′(1 −𝜖0, 1 −𝜖1)(︁1 + 𝑂(𝜖0))︁
+for all 𝑞, 𝑞′ ∈[0, 1]. That is, the convergence time is the same for all members of the 𝐽𝑄family up to a
+correction that vanishes as 𝜖0 →0.
+Proof. Write 𝜖= 1 −𝑝with 𝜖≪1. From Equation (3), ¤𝜖= −(1 −𝜖)2−𝑞∥𝑠(𝜽)∥2 < 0. Since 𝜖decreases
+over time, the convergence time from 𝜖0 to 𝜖1 is:
+𝑇𝑞=
+∫
+𝜖0
+𝜖1
+𝑑𝜖
+(1 −𝜖)2−𝑞∥𝑠(𝜽)∥2 .
+For any 𝑞, 𝑞′ ∈[0, 1], the integrands of 𝑇𝑞and 𝑇𝑞′ differ by the factor (1 −𝜖)𝑞−𝑞′. We bound this factor
+on 𝜖∈[𝜖1, 𝜖0] with 𝜖0 ≪1. Using the Taylor expansion log(1 −𝜖) = −𝜖−𝜖2/2 −· · · :
+log(1 −𝜖)𝑞−𝑞′ = (𝑞−𝑞′) log(1 −𝜖)
+= (𝑞−𝑞′)(︁−𝜖−𝜖2
+2 −· · · )︁
+.
+Since |𝑞−𝑞′| ≤1:
+log(1 −𝜖)𝑞−𝑞′ ≤𝜖+ 𝜖2
+2 + · · · = 𝑂(𝜖).
+Exponentiating and using 𝑒𝑥= 1 + 𝑥+ 𝑂(𝑥2) = 1 + 𝑂(𝜖) for 𝑥= 𝑂(𝜖), we get (1 −𝜖)𝑞−𝑞′ = 1 + 𝑂(𝜖).
+Since 𝜖≤𝜖0 on [𝜖1, 𝜖0], the integrands of 𝑇𝑞and 𝑇𝑞′ differ by a multiplicative 1 + 𝑂(𝜖0) factor, giving
+𝑇𝑞/𝑇𝑞′ = 1 + 𝑂(𝜖0).
+□
+E. Proofs and Pseudocode for Section 4: Monte Carlo Estimators
+Theorem 4.1. [Consistency and bias expansion] Fix a supervised example (x∗, y∗) and assume:
+1. 𝑃𝜽> 0;
+2. 𝔼[∥𝑔𝑚∥2] < ∞;
+3. 𝑤𝑚≥𝜖a.s. for some 𝜖> 0.
+26
+
+===== PAGE 27/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+Then for any fixed 𝑞∈[0, 1], the estimator is consistent: ˆ∇𝜽ℓ𝑞
+𝑎.𝑠.
+−−→∇𝜽ℓ𝑞as 𝑀→∞. Moreover, the
+leading-order bias is
+𝔼
+[︁ˆ∇𝜽ℓ𝑞
+]︁
+−∇𝜽ℓ𝑞=
+𝑞
+𝑀𝑃𝑞+1
+𝜽
+[︂
+𝑞+1
+2 ∇𝜽ℓ1 Var(𝑤𝑚) −Cov(𝑔𝑚, 𝑤𝑚)
+]︂
++ 𝑂(𝑀−2)
+as 𝑀→∞.
+(7)
+Under additionally bounded marginal and per-trajectory scores (∥∇𝜽log 𝑃𝜽∥≤𝐶, ∥∇𝜽log 𝑝𝜽(z, y∗|
+x∗)∥≤𝐶′), the bracketed term is 𝑂(𝑃𝜽), so the bias simplifies to 𝑂(𝑞/𝑀𝑃𝑞
+𝜽).
+Proof. We write
+𝜇𝑤≜𝔼[𝑤𝑚] = 𝑃𝜽,
+𝜇𝑔≜𝔼[𝑔𝑚] = ∇𝜽ℓ0(𝜽; x∗, y∗).
+Define the smooth map
+𝑓(𝑎, 𝑏) ≜𝑏𝑎−𝑞,
+for 𝑎> 0. Then
+ˆ∇𝜽ℓ𝑞(𝑞, 𝜽; x∗, y∗, 𝑀) = 𝑓( ¯𝑤𝑀, ¯𝑔𝑀),
+while the target gradient is
+∇𝜽ℓ𝑞(𝜽, 𝑞; x∗, y∗) = 𝑓(𝜇𝑤, 𝜇𝑔) = 𝜇𝑔𝜇−𝑞
+𝑤.
+Almost sure convergence follows from the Strong Law of Large Numbers, since ¯𝑤𝑀→𝜇𝑤and
+¯𝑔𝑀→𝜇𝑔almost surely, and 𝑓is continuous at (𝜇𝑤, 𝜇𝑔) because 𝜇𝑤= 𝑃𝜽> 0.
+For the bias expansion, we exploit the linearity of 𝑓in its second argument: 𝑓(𝑎, 𝑏) = 𝑏𝑎−𝑞, so
+𝑓( ¯𝑤𝑀, ¯𝑔𝑀) = ¯𝑔𝑀· ℎ( ¯𝑤𝑀)
+= 𝜇𝑔ℎ( ¯𝑤𝑀)
+⏞     ⏟⏟     ⏞
+first piece
++ (¯𝑔𝑀−𝜇𝑔) ℎ( ¯𝑤𝑀)
+⏞                ⏟⏟                ⏞
+second piece
+,
+where ℎ(𝑎) ≜𝑎−𝑞is a scalar function whose derivatives ℎ(𝑘) (𝑎) = (−𝑞)(−𝑞−1) · · · (−𝑞−𝑘+1) 𝑎−(𝑞+𝑘)
+depend only on 𝑎.
+First piece.
+Expand ℎ( ¯𝑤𝑀) to third order around 𝜇𝑤, with ℎ′(𝑎) = −𝑞𝑎−𝑞−1, ℎ′′(𝑎) = 𝑞(𝑞+ 1)𝑎−𝑞−2,
+ℎ′′′(𝑎) = −𝑞(𝑞+ 1)(𝑞+ 2)𝑎−𝑞−3:
+ℎ( ¯𝑤𝑀) = ℎ(𝜇𝑤)
+⏞⏟⏟⏞
+𝔼[·]=𝜇−𝑞
+𝑤
++ ℎ′(𝜇𝑤)( ¯𝑤𝑀−𝜇𝑤)
+⏞                 ⏟⏟                 ⏞
+𝔼[·]=0
++ 1
+2ℎ′′(𝜇𝑤)( ¯𝑤𝑀−𝜇𝑤)2
+⏞                     ⏟⏟                     ⏞
+𝔼[·]= 𝑞(𝑞+1)
+2𝑀
+𝜇−𝑞−2
+𝑤
+Var(𝑤𝑚)
++ 1
+6ℎ′′′(𝜇𝑤)( ¯𝑤𝑀−𝜇𝑤)3
+⏞                      ⏟⏟                      ⏞
+𝔼[·]=𝑂(𝑀−2) via 𝜅3/𝑀2
++
+𝑅(1)
+𝑀
+⏞⏟⏟⏞
+4th-order
+.
+Therefore:
+𝜇𝑔𝔼[ℎ( ¯𝑤𝑀)] = 𝜇𝑔𝜇−𝑞
+𝑤+ 𝑞(𝑞+ 1)
+2𝑀
+𝜇𝑔𝜇−𝑞−2
+𝑤
+Var(𝑤𝑚)
++ 𝑂(𝑀−2) + 𝜇𝑔𝔼[𝑅(1)
+𝑀].
+27
+
+===== PAGE 28/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+Second piece.
+The factor (¯𝑔𝑀−𝜇𝑔) = 𝑂𝑝(𝑀−1/2), so a second-order expansion of ℎ( ¯𝑤𝑀) suffices.
+Multiplying (¯𝑔𝑀−𝜇𝑔) by each term of the expansion and taking expectations:
+𝔼[(¯𝑔𝑀−𝜇𝑔) ℎ( ¯𝑤𝑀)]
+= ℎ(𝜇𝑤) 𝔼[¯𝑔𝑀−𝜇𝑔]
+⏞                  ⏟⏟                  ⏞
+=0
++ ℎ′(𝜇𝑤) 𝔼[(¯𝑔𝑀−𝜇𝑔)( ¯𝑤𝑀−𝜇𝑤)]
+⏞                                     ⏟⏟                                     ⏞
+=−𝑞
+𝑀𝜇−𝑞−1
+𝑤
+Cov(𝑔𝑚,𝑤𝑚)
++ 1
+2ℎ′′(𝜇𝑤) 𝔼[(¯𝑔𝑀−𝜇𝑔)( ¯𝑤𝑀−𝜇𝑤)2]
+⏞                                          ⏟⏟                                          ⏞
+=𝑂(𝑀−2) via i.i.d. expansion
++
+𝔼[𝑅(2)
+𝑀]
+⏞   ⏟⏟   ⏞
+3rd-order remainder
+.
+For the cross moment, expand 𝔼[(¯𝑔𝑀−𝜇𝑔)( ¯𝑤𝑀−𝜇𝑤)2] = 𝑀−3 ∑︁
+𝑖,𝑗,𝑘𝔼[(𝑔𝑖−𝜇𝑔)(𝑤𝑗−𝜇𝑤)(𝑤𝑘−𝜇𝑤)]. By
+independence, the only nonzero index pattern is 𝑖= 𝑗= 𝑘(all others vanish because 𝔼[𝑔𝑖−𝜇𝑔] = 0 or
+𝔼[𝑤𝑗−𝜇𝑤] = 0). The 𝑀surviving terms give 𝔼[(𝑔𝑚−𝜇𝑔)(𝑤𝑚−𝜇𝑤)2]/𝑀2 = 𝑂(𝑀−2), since |(𝑤𝑚−𝜇𝑤)2| ≤
+1 and 𝔼[∥𝑔𝑚∥] < ∞(Assumption 2). The remainder has the form 𝑅(2)
+𝑀
+= (¯𝑔𝑀−𝜇𝑔) · 𝑂(| ¯𝑤𝑀−𝜇𝑤|3).
+Combining.
+Adding the two pieces and substituting 𝜇𝑤= 𝑃𝜽, 𝜇𝑔= ∇𝜽ℓ0, ∇𝜽ℓ1 = ∇𝜽ℓ0/𝑃𝜽:
+𝔼
+[︁ˆ∇𝜽ℓ𝑞(𝑞, 𝜽; x∗, y∗, 𝑀)
+]︁
+= ∇𝜽ℓ𝑞(𝜽, 𝑞; x∗, y∗)
++
+𝑞
+𝑀𝑃𝑞+1
+𝜽
+·
+[︃𝑞+ 1
+2
+∇𝜽ℓ1(𝜽; x∗, y∗) Var(𝑤𝑚) −Cov(𝑔𝑚, 𝑤𝑚)
+]︃
+(17)
++ 𝔼[𝑅𝑀],
+where 𝑅𝑀= 𝜇𝑔𝑅(1)
+𝑀+ 𝑅(2)
+𝑀.
+Remainder bound.
+Write 𝔼[𝑅𝑀] = 𝔼[𝑅𝑀· 1𝐴] + 𝔼[𝑅𝑀· 1𝐴𝑐] where 𝐴= { ¯𝑤𝑀≥𝑃𝜽/2}.
+On 𝐴. The derivatives of ℎare bounded on {𝑎≥𝑃𝜽/2}: |ℎ(𝑘) (𝑎)| ≤𝐶𝑘.
+For 𝑅(1)
+𝑀
+(the fourth-order scalar remainder), the integral form gives |𝑅(1)
+𝑀| ≤𝐶4| ¯𝑤𝑀−𝜇𝑤|4 on 𝐴.
+Since 𝑤𝑚∈[0,1], 𝔼[| ¯𝑤𝑀−𝜇𝑤|4] = 𝑂(𝑀−2), so 𝔼[|𝑅(1)
+𝑀| · 1𝐴] = 𝑂(𝑀−2).
+For 𝑅(2)
+𝑀
+= (¯𝑔𝑀−𝜇𝑔) · 𝑂(| ¯𝑤𝑀−𝜇𝑤|3) on 𝐴(the third-order remainder from the second piece,
+a vector quantity), Cauchy–Schwarz gives 𝔼[∥𝑅(2)
+𝑀∥· 1𝐴] ≤𝐶3
+√︁
+𝔼[∥¯𝑔𝑀−𝜇𝑔∥2]
+√︁
+𝔼[( ¯𝑤𝑀−𝜇𝑤)6] =
+𝑂(𝑀−1/2) 𝑂(𝑀−3/2) = 𝑂(𝑀−2), using Assumption 2 and the boundedness of 𝑤𝑚.
+On 𝐴𝑐. Assumption 3 gives ¯𝑤𝑀≥𝜖> 0, so |ℎ( ¯𝑤𝑀)| ≤𝜖−𝑞everywhere and ∥𝑓( ¯𝑤𝑀, ¯𝑔𝑀)∥≤𝜖−𝑞∥¯𝑔𝑀∥.
+Therefore ∥𝑅𝑀∥≤∥𝑓( ¯𝑤𝑀, ¯𝑔𝑀)∥+ ∥𝑇𝑀∥≤𝐶𝜖−𝑞(1 + ∥¯𝑔𝑀∥), where 𝑇𝑀collects the (bounded) Taylor
+terms. Again by Cauchy–Schwarz,
+𝔼[∥𝑅𝑀∥· 1𝐴𝑐] ≤𝐶𝜖−𝑞√︃
+𝔼[(1 + ∥¯𝑔𝑀∥)2]
+√︁
+𝑃(𝐴𝑐).
+The first factor is 𝑂(1) by Assumption 2. For the second, since 𝑤𝑚∈[0, 1] are i.i.d. with mean
+𝑃𝜽, Hoeffding’s inequality with 𝑡= 𝑃𝜽/2 gives 𝑃(𝐴𝑐) = 𝑃( ¯𝑤𝑀−𝑃𝜽≤−𝑃𝜽/2) ≤exp(−𝑀𝑃2
+𝜽/2). Thus
+𝔼[∥𝑅𝑀∥· 1𝐴𝑐] decays faster than any polynomial in 𝑀.
+Combining: 𝔼[𝑅𝑀] = 𝑂(𝑀−2), so the leading-order bias is the explicit formula above.
+28
+
+===== PAGE 29/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+Bound on the bracketed coefficient.
+In Equation (17), the prefactor 𝑞/(𝑀𝑃𝑞+1
+𝜽
+) has 𝑃−(𝑞+1)
+𝜽
+scaling,
+but the bracket [(𝑞+1)/2 ∇𝜽ℓ1 Var(𝑤𝑚) −Cov(𝑔𝑚, 𝑤𝑚)] scales as 𝑂(𝑃𝜽), so one factor of 𝑃𝜽cancels.
+Specifically:
+• Var(𝑤𝑚) ≤𝔼[𝑤2
+𝑚] ≤𝔼[𝑤𝑚] = 𝑃𝜽since 𝑤𝑚∈[0, 1].
+• ∇𝜽ℓ1 = −∇𝜽log 𝑃𝜽= −𝑠is bounded under the bounded-score assumption used in Theorem 3.1.
+• Under bounded per-trajectory score ∥∇𝜽log 𝑝𝜽(z, y∗| x∗)∥≤𝐶′ (which follows from bounded
+weights and Lipschitz activations), ∥𝑔𝑚∥≤𝐶′𝑤𝑚, and Cauchy–Schwarz gives ∥Cov(𝑔𝑚, 𝑤𝑚)∥≤
+√︁
+Var(𝑔𝑚) Var(𝑤𝑚) ≤
+√︁
+𝐶′2𝑃𝜽· 𝑃𝜽= 𝑂(𝑃𝜽).
+Hence the bracket is bounded by (𝑞+1)/2 𝑂(𝑃𝜽) + 𝑂(𝑃𝜽) = 𝑂(𝑃𝜽) (the (𝑞+1)/2 multiplier is bounded by 1
+for 𝑞∈[0, 1] and absorbs into the constant), and the leading-order bias is 𝑞/(𝑀𝑃𝑞+1
+𝜽
+) · 𝑂(𝑃𝜽) = 𝑂(︁
+𝑞/(𝑀𝑃𝑞
+𝜽))︁,
+yielding Equation (7). The bias scales with the same 𝑃−𝑞
+𝜽
+exponent as the cold-start amplification
+factor.
+□
+E.1. RLOO control variate derivation
+We derive the RLOO estimator (20) from the plug-in estimator (6). Using the chain rule, 𝑔𝑚from (4)
+decomposes into a score-function term and a pathwise term:
+𝑔𝑚= −𝑤𝑚∇𝜽log 𝑝𝜽(z(𝑚) | x∗) −∇𝜽𝑤𝑚.
+(18)
+Substituting into the plug-in estimator isolates the score-function component:
+ˆ∇plug-in
+𝜽
+ℓ𝑞= 1
+𝑀
+𝑀
+∑︁
+𝑚=1
+[︃−𝑤𝑚
+( ¯𝑤𝑀)𝑞∇𝜽log 𝑝𝜽(z(𝑚) | x∗) −∇𝜽𝑤𝑚
+( ¯𝑤𝑀)𝑞
+]︃
+.
+(19)
+Since 𝔼[∇𝜽log 𝑝𝜽(z(𝑚) | x∗)] = 0, we can subtract any baseline from the score-function coefficient
+−𝑤𝑚/( ¯𝑤𝑀)𝑞without changing the expected value, provided the baseline does not depend on z(𝑚).
+We use a leave-one-out approximation. Let ¯𝑤¬𝑚=
+1
+𝑀−1
+∑︁
+𝑗≠𝑚𝑤𝑗. Replacing 𝑤𝑚with ¯𝑤¬𝑚in the
+coefficient, the batch mean collapses to ¯𝑤¬𝑚, giving a surrogate coefficient of −( ¯𝑤¬𝑚)1−𝑞. Subtracting
+this baseline yields the RLOO estimator
+ˆ∇RLOO
+𝜽
+ℓ𝑞= 1
+𝑀
+𝑀
+∑︁
+𝑚=1
+[︄
+−
+(︃
+𝑤𝑚
+( ¯𝑤𝑀)𝑞−( ¯𝑤¬𝑚)1−𝑞
+)︃
+⏞                      ⏟⏟                      ⏞
+centered weight
+·∇𝜽log 𝑝𝜽(z(𝑚) | x∗) −∇𝜽𝑤𝑚
+( ¯𝑤𝑀)𝑞
+]︄
+.
+(20)
+Endpoint recovery.
+At 𝑞= 0, the centered weight evaluates to 𝑤𝑚−¯𝑤¬𝑚, and the score-function term
+becomes −(𝑤𝑚−¯𝑤¬𝑚) ∇𝜽log 𝑝𝜽(z(𝑚) | x∗), exactly recovering the REINFORCE leave-one-out (RLOO)
+estimator standard in RLVR. At 𝑞= 1, the centered weight is 𝑤𝑚/ ¯𝑤𝑀−1; since ∑︁𝑀
+𝑚=1(𝑤𝑚/ ¯𝑤𝑀−1) = 0,
+this acts as a self-normalizing baseline that strictly centers the importance weights across the batch.
+Proposition E.1 (RLOO bias preservation). Under the assumptions of Theorem 4.1, the RLOO estima-
+tor (20) satisfies the same bias expansion as the plug-in estimator (6).
+Proof. The RLOO estimator (20) differs from the plug-in estimator (19) by subtracting ( ¯𝑤¬𝑚)1−𝑞from
+the score-function coefficient 𝑤𝑚/( ¯𝑤𝑀)𝑞for each sample 𝑚. Denoting 𝑠𝑚= ∇𝜽log 𝑝𝜽(z(𝑚) | x∗), the
+29
+
+===== PAGE 30/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+difference in expectations is
+Δ = 1
+𝑀
+𝑀
+∑︁
+𝑚=1
+𝔼[( ¯𝑤¬𝑚)1−𝑞𝑠𝑚].
+Since ¯𝑤¬𝑚=
+1
+𝑀−1
+∑︁
+𝑗≠𝑚𝑤𝑗is a function of {z( 𝑗)} 𝑗≠𝑚only, and 𝑠𝑚= ∇𝜽log 𝑝𝜽(z(𝑚) | x∗) is a function of
+z(𝑚) only, the independence of the i.i.d. samples gives
+𝔼[( ¯𝑤¬𝑚)1−𝑞𝑠𝑚] = 𝔼[( ¯𝑤¬𝑚)1−𝑞] · 𝔼[𝑠𝑚]
+⏞⏟⏟⏞
+=0
+= 0,
+where 𝔼[𝑠𝑚] = 𝔼z∼𝑝𝜽[∇𝜽log 𝑝𝜽(z | x∗)] = 0 is the standard score-function identity. Therefore Δ = 0
+and the two estimators have identical expectations for every 𝑀.
+□
+E.2. Endpoint recovery
+Proposition E.2 (Endpoint recovery for GARL and PAFT). Fix a supervised example (x∗, y∗) with
+𝑃𝜽> 0.
+1. GARL at 𝑞= 0 recovers Rao–Blackwellized REINFORCE (Williams, 1992; Zhou et al., 2026):
+ˆ∇𝜽ℓ𝑞
+
+𝑞=0 = ¯𝑔𝑀= 1
+𝑀
+𝑀
+∑︁
+𝑚=1
+(︁−𝑤𝑚∇𝜽log 𝑝𝜽(z(𝑚), y∗| x∗))︁
+,
+which is unbiased for ∇𝜽ℓ0 by Equation (5). Each 𝑔𝑚marginalizes out the output y given z(𝑚)
+analytically via 𝑤𝑚= 𝑝𝜽(y∗| x∗, z(𝑚)), rather than relying on a sampled output and binary reward.
+2. GARL at 𝑞= 1 recovers the IWAE gradient estimator (Burda et al., 2015), a self-normalized
+importance sampling (SNIS) estimator for ∇𝜽log 𝑃𝜽:
+ˆ∇𝜽ℓ𝑞
+
+𝑞=1 = ¯𝑔𝑀
+¯𝑤𝑀
+=
+∑︁
+𝑚𝑤𝑚(−∇𝜽log 𝑝𝜽(z(𝑚), y∗| x∗))
+∑︁
+𝑚𝑤𝑚
+.
+3. PAFT at 𝑞= 0 reduces to posterior-resampled SFT scaled by 𝑃𝜽:
+ˆ∇PAFT
+
+𝑞=0 = −¯𝑤𝑀· 1
+𝐾
+𝐾
+∑︁
+𝑘=1
+∇𝜽log 𝑝𝜽(z(𝑟𝑘), y∗| x∗).
+The factor ¯𝑤𝑀≈𝑃𝜽downweights hard instances so aggressively that this endpoint is overly
+conservative in practice. Averaged over the resampling, it equals GARL’s 𝑞=0 estimator ¯𝑔𝑀, and
+it is the soft-acceptance counterpart of STaR without rationalization (Zelikman et al., 2022):
+fine-tuning on sampled rationales that reach the correct answer has the same expected gradient,
+−∇𝜽𝑃𝜽for the loss.
+4. PAFT at 𝑞= 1 recovers the EM gradient update with E-step posterior samples (Dempster et al.,
+1977) / TRICE (Phan et al., 2023):
+ˆ∇PAFT
+
+𝑞=1 = −1
+𝐾
+𝐾
+∑︁
+𝑘=1
+∇𝜽log 𝑝𝜽(z(𝑟𝑘), y∗| x∗).
+The attenuation vanishes: ( ¯𝑤𝑀)1−1 = 1, so all instances contribute equally, and the gradient is
+uniform SFT on approximate posterior samples.
+Proof. Each case follows by substituting 𝑞= 0 or 𝑞= 1 into the GARL estimator (6) or PAFT estima-
+tor (9) and simplifying ( ¯𝑤𝑀)0 = 1.
+□
+30
+
+===== PAGE 31/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+E.3. PAFT bias and variance
+Proposition E.3 (PAFT has the same bias as GARL). Under the assumptions of Theorem 4.1, 𝔼[ˆ∇PAFT] =
+𝔼[ˆ∇GARL] for all 𝑀. In particular, the PAFT estimator inherits the same leading bias expansion as in
+Equation (7), simplifying to 𝑂(𝑞/𝑀𝑃𝑞
+𝜽) under bounded marginal and per-trajectory scores.
+Proof. Conditional on the prior samples pool = {(z(𝑚), 𝑤𝑚)}𝑀
+𝑚=1, the factor ( ¯𝑤𝑀)1−𝑞is deterministic.
+The importance-resampled average satisfies
+𝔼
+[︄
+1
+𝐾
+𝐾
+∑︁
+𝑘=1
+𝑓(z(𝑟𝑘))
+ pool
+]︄
+=
+𝑀
+∑︁
+𝑚=1
+𝑤𝑚
+∑︁
+𝑗𝑤𝑗
+𝑓(z(𝑚)) = ˆ𝜇SNIS,
+where 𝑓(z) = ∇𝜽log 𝑝𝜽(z, y∗| x∗). Therefore
+𝔼[ˆ∇PAFT | pool] = −( ¯𝑤𝑀)1−𝑞· ˆ𝜇SNIS
+= −( ¯𝑤𝑀)1−𝑞·
+∑︁
+𝑚𝑤𝑚𝑓𝑚
+𝑀¯𝑤𝑀
+=
+1
+( ¯𝑤𝑀)𝑞· 1
+𝑀
+∑︁
+𝑚
+(−𝑤𝑚𝑓𝑚)
+=
+¯𝑔𝑀
+( ¯𝑤𝑀)𝑞= ˆ∇GARL.
+Taking outer expectations by the tower property: 𝔼[ˆ∇PAFT] = 𝔼[ˆ∇GARL].
+□
+Proposition E.4 (GARL has strictly lower variance than PAFT). Under the same setup, Var(ˆ∇PAFT) ≥
+Var(ˆ∇GARL), with equality only when Var(ˆ∇PAFT | pool) = 0 almost surely.
+Proof. By Proposition E.3, 𝔼[ˆ∇PAFT | pool] = ˆ∇GARL. The law of total variance gives
+Var(ˆ∇PAFT) = Var(︁𝔼[ˆ∇PAFT | pool])︁+ 𝔼
+[︁
+Var(ˆ∇PAFT | pool)
+]︁
+= Var(ˆ∇GARL) + 𝔼
+[︁
+Var(ˆ∇PAFT | pool)
+]︁
+⏞                       ⏟⏟                       ⏞
+≥0
+,
+with equality iff Var(ˆ∇PAFT | pool) = 0 a.s. This holds when, for each pool realization, all resampled
+trajectories produce the same gradient — e.g., when a single trajectory dominates the importance
+weights. In the non-degenerate case, the inequality is strict.
+□
+E.4. Pseudocode for GARL and PAFT
+Update normalization.
+The per-sample weight 𝑤𝑚/( ¯𝑤𝑀)𝑞(the effective reward under the RL view)
+has maximum 𝑀𝑞, so the centered advantage 𝑐𝑚in Equation (20) can range up to 𝑀𝑞in magnitude.
+To keep the per-sample advantage uniformly bounded as 𝑞varies, the algorithms Algorithms 1 and 2
+divide by 𝑀𝑞, yielding 𝑐𝑚/𝑀𝑞∈[−1, 1]. The mathematical estimators Equations (9) and (20) target
+∇𝜽ℓ𝑞directly; the algorithm-side 1/𝑀𝑞is equivalent to applying a 𝑞-independent learning rate to the
+bounded-advantage form (vs. a 𝑞-dependent learning rate to the unscaled form).
+31
+
+===== PAGE 32/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+Algorithm 1 GARL: per-example 𝐽𝑄gradient with RLOO control variate. Numerical stability: 𝑤𝑚=
+∏︁
+𝑡𝑝𝜽(𝑦∗
+𝑡| ·) underflows for long y∗in linear-space arithmetic, so 𝑤𝑚, ¯𝑤𝑀, ¯𝑤¬𝑚, and 𝑐𝑚should be
+computed in log-space (e.g., LogSumExp); the pathwise term ∇𝜽𝑤𝑚/( ¯𝑤𝑀)𝑞should be implemented as
+𝑤𝑚
+( ¯𝑤𝑀)𝑞∇𝜽log 𝑝𝜽(y∗| x∗, z(𝑚)) (log-derivative trick), with the coefficient computed in log-space before
+being applied to the log-probability gradient.
+Require: Example (x∗, y∗), interpolation parameter 𝑞∈[0, 1], number of latent samples 𝑀≥2 (for
+the leave-one-out baseline)
+1: Sample latent trajectories z(1), . . . , z(𝑀) ∼𝑝𝜽(· | x∗)
+2: for 𝑚= 1, . . . , 𝑀do
+3:
+𝑤𝑚←𝑝𝜽(y∗| x∗, z(𝑚))
+⊲likelihood weight
+4:
+∇𝜽𝑤𝑚←∇𝜽𝑝𝜽(y∗| x∗, z(𝑚))
+⊲pathwise gradient of output likelihood
+5: end for
+6: ¯𝑤𝑀←1
+𝑀
+∑︁𝑀
+𝑚=1 𝑤𝑚
+⊲batch mean (estimates 𝑃𝜽)
+7: for 𝑚= 1, . . . , 𝑀do
+8:
+¯𝑤¬𝑚←
+1
+𝑀−1
+∑︁
+𝑗≠𝑚𝑤𝑗
+⊲leave-one-out mean
+9:
+𝑐𝑚←
+𝑤𝑚
+( ¯𝑤𝑀)𝑞−( ¯𝑤¬𝑚)1−𝑞
+⊲centered weight (RLOO baseline)
+10:
+ˆ𝑔𝑚←−𝑐𝑚∇𝜽log 𝑝𝜽(z(𝑚) | x∗) −∇𝜽𝑤𝑚
+( ¯𝑤𝑀)𝑞
+⊲score-function + pathwise terms
+11: end for
+12: return ˆ𝑔←
+1
+𝑀𝑞· 1
+𝑀
+∑︁𝑀
+𝑚=1 ˆ𝑔𝑚
+⊲per-example gradient estimate, rescaled by 1/𝑀𝑞to bound
+per-sample advantage uniformly in 𝑞
+F. Additional Experimental Details
+Subset construction.
+We sample subsets from Huggingface datasets: FinQA from dreamerdeo/
+finqa, HotPotQA from hotpotqa/hotpot_qa, and MuSiQue from bdsaglam/musique. We con-
+struct training, validation, and test subsets by retaining instances whose pre-tokenization input length
+(in characters) falls below predefined caps. The caps are 8000, 4000, and 10000 characters for FinQA,
+HotPotQA, and MuSiQue respectively. The resulting train/val/test subset sizes are 6145/872/1132,
+9067/342/343, and 9985/579/445 for the 3 datasets respectively.
+Prompts.
+Every input is a two-turn chat, a system message and a user message (Figure 3), rendered
+with the model’s chat template with thinking enabled. With prompted inputs, the user message is a
+task instruction, a blank line, and the example; without prompts, as at cold start, it is the example
+alone, formatted the same way. The system message is the same in both settings. The Gemma 4 E4B
+instructions do not mention <think> tags, since Gemma delimits its thinking with special tokens.
+The completion that GARL and PAFT score, tend\n<answer>y∗</answer> (Section 5.1), does not
+depend on the prompt.
+Training setup.
+We do not apply KL regularization to a reference policy, following the VeriFree
+setup (Zhou et al., 2026); Liu et al. (2025) found KL does not improve performance in this regime.
+Per-rationale token budgets force the thinking-end token (</think> for Qwen, <channel|> for
+Gemma) once the budget is exhausted (Muennighoff et al., 2025); see Generation lengths below. We
+use the AdamW optimizer (Loshchilov and Hutter, 2019) for all experiments. Training batch size
+is 64, and learning rate is set to 5 × 10−7 for Qwen 3 0.6B (higher learning rate was unstable in
+preliminary experiments; Section G also reports prompted runs at lower rates), and 1 × 10−6 for
+Qwen 3 8B experiments respectively. Gemma 4 E4B runs follow the Qwen 3 0.6B protocol, including
+its learning rate. We train for 2 epochs for all datasets, with a constant learning rate (no warmup or
+32
+
+===== PAGE 33/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+Algorithm 2 PAFT: per-example 𝐽𝑄gradient via importance resampling. Numerical stability: the
+resampling step should be implemented with a categorical distribution parameterized by log-weights,
+e.g., Categorical(logits = [log 𝑤1, . . . , log 𝑤𝑀]), to avoid division-by-zero when all 𝑤𝑚underflow.
+Require: Example (x∗, y∗), interpolation parameter 𝑞∈[0, 1], prior samples 𝑀, resampled trajectories
+𝐾
+1: Sample latent trajectories z(1), . . . , z(𝑀) ∼𝑝𝜽(· | x∗)
+2: for 𝑚= 1, . . . , 𝑀do
+3:
+𝑤𝑚←𝑝𝜽(y∗| x∗, z(𝑚))
+⊲likelihood weight (same as GARL)
+4: end for
+5: ¯𝑤𝑀←1
+𝑀
+∑︁𝑀
+𝑚=1 𝑤𝑚
+⊲batch mean (estimates 𝑃𝜽)
+6: Resample indices 𝑟1, . . . , 𝑟𝐾∼Categorical(𝑤1/∑︁
+𝑗𝑤𝑗, . . . , 𝑤𝑀/∑︁
+𝑗𝑤𝑗)
+7: ˆ𝑔←−( ¯𝑤𝑀)1−𝑞
+𝑀𝑞𝐾
+∑︁𝐾
+𝑘=1 ∇𝜽log 𝑝𝜽(z(𝑟𝑘), y∗| x∗)
+⊲attenuated SFT on coherent rationales, rescaled by
+1/𝑀𝑞for advantage bounding
+8: return ˆ𝑔
+⊲rescaled per-example gradient estimate (matching Alg. 1’s 1/𝑀𝑞convention)
+decay). Rollouts during training use temperature 1.0 (with top-𝑘/top-𝑝sampling disabled).
+Model selection.
+We evaluate on the validation sets every 50 steps, and also at the end of training.
+We select the checkpoint that performs best on the m@16 metric.
+Generation lengths.
+We cap the maximum generation lengths to be 4096 for FinQA, 3072 for
+HotPotQA, and 2048 for MuSiQue. In addition, we allocate 128 tokens at the end of generation for
+the answer.
+Compute.
+Each run uses one 8-GPU (NVIDIA A100 80GB) machine. A training step, excluding
+validation, takes about 2–4.5 minutes for Qwen 3 0.6B, 3–5 minutes for Qwen 3 8B, and 5–8 minutes
+for Gemma 4 E4B.
+33
+
+===== PAGE 34/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+System message (all models, with and without prompts)
+You are a helpful assistant.
+Instruction, FinQA (Qwen 3)
+You are given a table and surrounding texts from a financial document, followed by a
+↩→question. Think step by step, and provide your brief and concise reasoning
+↩→between <think> and </think> tokens. Then, provide the final answer (i.e., just
+↩→one numerical value), bracketed between <answer> and </answer> immediately after.
+Instruction, FinQA (Gemma 4)
+You are given a table and surrounding texts from a financial document, followed by a
+↩→question. Think step by step, and then provide the final answer (i.e., just one
+↩→numerical value), bracketed between <answer> and </answer>.
+Instruction, HotPotQA and MuSiQue (Qwen 3)
+You are given a question and a set of context paragraphs. Answer the question based on
+↩→the provided context. Think step by step, and provide your reasoning between
+↩→<think> and </think> tokens. Then, provide your answer between <answer> and
+↩→</answer>.
+Instruction, HotPotQA (Gemma 4)
+You are given a question and a set of context paragraphs. Answer the question based on
+↩→the provided context. Think step by step, and then provide your answer between
+↩→<answer> and </answer>.
+Example, FinQA
+pre_text:
+row 1: {sentence}
+row 2: {sentence}
+...
+table:
+row 1: {cell} | {cell} | ...
+row 2: {cell} | {cell} | ...
+...
+post_text:
+['{sentence}', '{sentence}', ...]
+question:
+{question}
+Example, HotPotQA and MuSiQue
+Context:
+[{title}] {paragraph}
+[{title}] {paragraph}
+...
+Question: {question}
+Figure 3 | Model inputs, verbatim from the data files; training, validation, and test use the same
+templates. With prompts, the user message is the instruction, a blank line, and the example; without
+prompts, it is the example alone. Braces mark fields filled from each example, and ↩→marks a line
+wrapped for display.
+34
+
+===== PAGE 35/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+Table 3 | Test p@1, p@16, and m@16 (Qwen 3 0.6B; test at the best-validation checkpoint; evaluation
+uses the reshaped reward for all rows). Base = un-adapted model with the same prompts. GRPO is
+trained with the matched reward (3-seed mean, as in Table 1) or the reshaped reward (3-seed mean
+on FinQA, 2-seed mean on HotPotQA, single-seed on MuSiQue). Unprompted GARL numbers are
+3-seed mean from Table 1. All other rows are single-seed. GARL at 𝑞=0 recovers RB-RLOO (Zhou
+et al., 2026). Prompted GARL entries at 𝑞> 0 on HotPotQA and MuSiQue are peak-before-collapse:
+validation accuracy later falls to zero, except that the HotPotQA 𝑞=0.75 run ended at step 89, before its
+next evaluation, after its gradient fell to near zero. FinQA GARL is stable. After their best checkpoints,
+the PAFT 𝑞=0.75 runs lose up to 30% (HotPotQA) and 41% (MuSiQue) of their peak validation
+accuracy but stay far from zero. Best per column in bold.
+FinQA
+HotPotQA
+MuSiQue
+Method
+p@1
+p@16
+m@16
+p@1
+p@16
+m@16
+p@1
+p@16
+m@16
+Base (no training, prompted)
+9.8
+28.9
+12.6
+18.3
+46.4
+22.2
+7.2
+24.3
+8.9
+GRPO (matched reward, prompted)
+17.6
+45.8
+24.8
+48.5
+65.7
+51.6
+19.8
+43.1
+23.4
+GRPO (reshaped reward, prompted)
+30.1
+57.9
+37.1
+53.2
+67.7
+55.4
+28.9
+51.7
+34.0
+GARL (𝑞= 0 (RB-RLOO), prompted)
+32.0
+57.9
+38.3
+17.7
+44.2
+21.6
+7.4
+25.3
+9.1
+GARL (𝑞= 0.25, prompted)
+31.7
+59.3
+38.7
+19.2
+48.9
+22.9
+20.4
+42.9
+24.3
+GARL (𝑞= 0.75, prompted)
+29.6
+59.4
+37.6
+39.0
+63.4
+46.8
+15.4
+39.5
+19.7
+PAFT (𝑞= 0.25, prompted)
+20.4
+47.5
+26.6
+42.4
+62.9
+47.0
+7.1
+24.6
+9.0
+PAFT (𝑞= 0.75, prompted)
+20.9
+49.9
+28.6
+43.5
+64.3
+47.9
+13.5
+38.4
+17.5
+GARL (𝑞= 0.75, unprompted)
+30.5
+61.5
+38.6
+53.4
+74.6
+57.4
+27.5
+58.3
+35.6
+G. Additional results with prompted inputs
+The prompted setting (Section 5.1) tests whether GARL and PAFT help when 𝑃𝜽is not negligible
+and GRPO already makes progress. We conduct prompted experiments with PAFT; while PAFT is
+not suitable for cold-start setups, its gradient attenuation is meant to keep training stable when
+|𝑃−𝑞
+𝜽| varies greatly over training examples. PAFT (Algorithm 2) uses the same 𝑀= 32 rollouts per
+prompt as GARL, resamples 𝐾= 𝑀trajectories from that pool, and teacher-forces the same canonical
+completion; other settings follow Section 5.1. Table 3 reports test p@1, p@16, and m@16 for Qwen 3
+0.6B at the default learning rate (5 × 10−7), with the same best-validation checkpoint selection as the
+main text; Table 4 compares GARL and matched-reward GRPO at lower learning rates on HotPotQA
+and MuSiQue.
+With prompted inputs, 𝐽𝑄estimators match or beat matched-reward GRPO on FinQA and
+MuSiQue; reshaped-reward GRPO is stronger on HotPotQA and MuSiQue.
+Against matched-
+reward GRPO, which trains toward the same success event as GARL and PAFT (Section 5.1), the best
+𝐽𝑄checkpoint gains +13.9 m@16 on FinQA (GARL, 𝑞=0.25) and +0.9 on MuSiQue (GARL, 𝑞=0.25,
+before collapse), and trails by 3.7 on HotPotQA (PAFT, 𝑞=0.75). At a fifth of the learning rate, where
+GARL (𝑞=0.75) does not collapse within two epochs, the comparison is similar: level on MuSiQue
+(23.0±0.9 vs. 23.4±5.0) and 3.1 behind on HotPotQA (Table 4). Reshaped-reward GRPO, which trains
+on the evaluation’s own reward function, is much stronger with prompted inputs: GARL beats it only
+on FinQA, by 0.5 to 1.6 points (37.6–38.7 vs. 37.1), and on HotPotQA and MuSiQue reshaped-reward
+GRPO scores above every GARL and PAFT entry (55.4 vs. at most 47.9; 34.0 vs. at most 24.3). On
+FinQA, GARL is stable at every tested 𝑞and m@16 is roughly flat across 𝑞∈[0, 0.75], consistent
+with the bias and noise-fitting costs of high 𝑞(Theorem 4.1 and Proposition D.3) outweighing its
+amplification once reward is not sparse. At 𝑞=0, GARL recovers RB-RLOO, which beats matched-
+35
+
+===== PAGE 36/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+reward GRPO on FinQA (+13.5) but not on HotPotQA (−30.0) or MuSiQue (−14.3); raising 𝑞lifts the
+best checkpoint on those two benchmarks (HotPotQA 21.6 →46.8 at 𝑞=0.75; MuSiQue 9.1 →24.3
+at 𝑞=0.25).
+PAFT learns faster than matched GRPO early in training, but its final accuracy is mixed.
+After
+50 steps, PAFT at 𝑞=0.75 reaches validation m@16 of 53.3 on HotPotQA, 25.4 on FinQA, and 17.8
+on MuSiQue, against 29.2–32.0, 15.0–15.7, and 10.4–11.3 for the three seeds of matched-reward
+GRPO, which trains toward the same success event. At the best-validation checkpoint, however, PAFT
+is level with matched GRPO on FinQA (+3.8 m@16, within GRPO’s seed standard deviation) and
+trails it on HotPotQA (−3.7) and MuSiQue (−5.9; Table 3; PAFT is single-seed). PAFT’s validation
+accuracy peaks early, at step 100 on HotPotQA and 150 on FinQA and MuSiQue, and then declines as
+its rationales grow toward the generation cap; we relate this drift below to the teacher-forced weights
+𝑤𝑚, which favor rationales that restate the answer. Reshaped-reward GRPO scores higher on all three
+benchmarks, but its reward encodes task knowledge that PAFT does not use.
+Prompted GARL training destabilizes after its best checkpoint on HotPotQA and MuSiQue.
+On
+HotPotQA, GARL’s validation accuracy falls to zero at 𝑞=0.25 (it peaks at step 50 at 30.6, falls to 9.7
+at step 100, and is zero by step 150); the 𝑞=0.75 run ended at step 89, before its next evaluation,
+after its gradient norm had risen about 70-fold and then fallen to near zero as responses lengthened
+to about 2,700 tokens. On MuSiQue it falls to zero in every run that learned, between steps 200
+and 250 at 𝑞=0.25 and between steps 50 and 100 at 𝑞=0.75. At 𝑞=0, GARL barely trains on either
+benchmark: its validation accuracy stays within two points of its starting value. In the collapses we
+could inspect (MuSiQue at the default learning rate, HotPotQA at half of it), responses run to the
+generation cap and the gradient goes to zero; where we tracked the gradient norm per step, it spikes
+first. Matched-reward GRPO also degrades late in some runs: on HotPotQA, validation m@16 peaks
+at 58.4–61.8 (steps 200–250), and two of the three seeds then fall, to 45.6 and 24.9 at the last
+evaluation; on MuSiQue, one seed drops from 23.2 to 8.3 (steps 150–200) before recovering, and
+another falls from 33.6 to 25.5 over its last 62 steps; on FinQA, one seed falls from 32.3 to 3.7 at
+its last evaluation, while the other two are still improving when training ends. Reshaped-reward
+GRPO instead improves throughout training on all three benchmarks and ends at its best checkpoint.
+GARL’s failure is the most abrupt: on MuSiQue, validation accuracy goes from its peak to exactly zero
+between consecutive evaluations, 50 steps apart, and on HotPotQA at 𝑞=0.25 within two.
+At a fifth of the learning rate, prompted GARL does not collapse within two epochs, but
+matched-reward GRPO barely trains.
+Table 4 repeats GARL (𝑞=0.75, three seeds) and matched-
+reward GRPO (one seed) on HotPotQA and MuSiQue at a learning rate of 1 × 10−7. No GARL run
+collapses within the two training epochs. The pre-clip gradient norm peaks at 41–42 on HotPotQA
+and 23–24 on MuSiQue across seeds, against 496 and 1,109 in the runs that collapsed at the default
+rate, and the mean response length stays at or below 582 and 912 tokens, against 2,839 and 1,931
+(generation caps 3,072 and 2,048). Validation m@16 rises through training, apart from dips of at
+most 2.2 points at the last evaluation, so the best checkpoint is at or near the end of training (steps
+250–282 of 282 on HotPotQA, 300–312 of 312 on MuSiQue), and it scores above the pre-collapse
+peak at the default rate on both benchmarks (48.5 ± 0.3 vs. 46.8; 23.0 ± 0.9 vs. 19.7). At half the
+default rate, the HotPotQA run peaked later (step 100, 48.1) but still collapsed before step 150.
+Training for four epochs at 1 × 10−7 shows that the lower rate delays the HotPotQA collapse rather
+than removing it: in both seeds we ran, the gradient norm starts rising around steps 530–540 of 564,
+and validation m@16 falls from 56.8–57.3 at step 500 to 2.4–13.1 at the last step; on MuSiQue, all
+three seeds stay stable through step 624, where each reaches its best validation score (test m@16
+36
+
+===== PAGE 37/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+Table 4 | Prompted GARL (𝑞=0.75) and matched-reward GRPO at several learning rates (Qwen 3
+0.6B; test m@16 at the best-validation checkpoint, with that step in parentheses for GARL). Rows at
+5 × 10−7 repeat Table 3. GRPO at 5 × 10−7 and GARL at 1 × 10−7 are 3-seed means ± sample standard
+deviation, with the step range spanning the seeds; all other rows are single-seed. GARL at 5 × 10−7
+and 2.5 × 10−7 collapses after the reported checkpoint; we did not run MuSiQue at 2.5 × 10−7. Best
+per benchmark in bold.
+Method
+Learning rate
+HotPotQA
+MuSiQue
+Base (no training, prompted)
+–
+22.2
+8.9
+GRPO (matched reward, prompted)
+5 × 10−7
+51.6 ±0.7
+23.4 ±5.0
+GRPO (matched reward, prompted)
+1 × 10−7
+22.9
+9.7
+GARL (𝑞= 0.75, prompted)
+5 × 10−7
+46.8 (50)
+19.7 (50)
+GARL (𝑞= 0.75, prompted)
+2.5 × 10−7
+48.1 (100)
+–
+GARL (𝑞= 0.75, prompted)
+1 × 10−7
+48.5 ±0.3 (250–282)
+23.0 ±0.9 (300–312)
+27.2 ± 0.5, against 23.0 ± 0.9 after two epochs). Matched-reward GRPO at 1 × 10−7 stays within
+one point of the untrained model (22.9 vs. 22.2; 9.7 vs. 8.9). Under the exact-match reward, a step
+has a nonzero gradient only when at least one rollout matches the reference exactly, and 260 of its
+282 steps on HotPotQA and 257 of 312 on MuSiQue had none. At the default rate this reward also
+starts slowly (validation m@16 at step 50 is 29.2–32.0 across the three seeds on HotPotQA, against
+28.5 at step 0) but takes off by step 100 (44.3–51.3); at a fifth of the step size it does not take off
+within two epochs. Of the learning rates we tried, matched-reward GRPO makes progress only at
+the default rate, and GARL stays stable through two epochs only at the lowest. Each at its working
+rate, GARL is level with matched-reward GRPO on MuSiQue (23.0 ± 0.9 vs. 23.4 ± 5.0) and trails it
+on HotPotQA (48.5 ± 0.3 vs. 51.6 ± 0.7). Trained for four epochs on MuSiQue, GARL scores higher
+on average (27.2 ± 0.5 vs. 24.0 ± 2.7), although the best GRPO seed (26.8) is within GARL’s range
+(26.6–27.6). Matched-reward GRPO gains nothing from the extra epochs (24.0 ± 2.7 vs. 23.4 ± 5.0
+after two): its best checkpoint comes at steps 150–200, about one epoch in, and validation m@16 then
+declines in all three seeds, reaching 0.1 at the last step in one.
+PAFT degrades, but does not destabilize.
+PAFT’s validation accuracy also declines after its best
+checkpoint, but gradually and far from zero. At 𝑞=0.75 it falls from 55.0 (step 100) to a low of 38.7
+on HotPotQA (−30% relative) and from 25.1 (step 150) to 14.7 on MuSiQue (−41%), ending at
+47.7 and 18.3; on FinQA the drop from peak is 20% at 𝑞=0.25 and 5% at 𝑞=0.75. Its responses also
+run to the generation cap on HotPotQA and MuSiQue, yet its accuracy stays well above zero. Under
+best-validation selection at the default learning rate, PAFT leads GARL only on HotPotQA (47.9 vs.
+46.8); GARL’s pre-collapse checkpoint scores higher on MuSiQue (24.3 vs. 17.5), and GARL leads on
+FinQA at every 𝑞. PAFT’s advantage at that rate is therefore robustness rather than a higher score:
+it degrades instead of collapsing, which matters when no validation set is available for checkpoint
+selection.
+What drives PAFT’s drift.
+PAFT weights a rationale by the teacher-forced likelihood 𝑤𝑚= 𝑝𝜽(y∗|
+x∗, z(𝑚)), which is high when the rationale states the answer, and its weights are never negative,
+so nothing pushes other rationales down. On HotPotQA at 𝑞=0.75, PAFT’s training rationales (the
+roughly 1 in 64 that the training log prints) grow from a median of 310 thinking tokens to 2,807 by
+step 200; they mention the gold answer 4.1 times on average at the start and 50 times by the end,
+when 84% of their sentences repeat an earlier one. Late in training, 87–91% of them are cut off by
+the thinking budget, after which the answer is still teacher-forced. The rationales of matched-reward
+37
+
+===== PAGE 38/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+Table 5 | PAFT (𝑞=0.75) variants on HotPotQA (Qwen 3 0.6B, prompted, one seed each; test at the
+best-validation checkpoint). Cut off: 𝑤𝑚= 0 for rationales that hit the thinking budget. Cap: 𝑤𝑚
+capped at 0.5 before resampling. Rationale only: no gradient on the teacher-forced answer tokens,
+run for 150 steps. Matched-reward GRPO: 3-seed mean, with validation m@16 averaged over seeds.
+Validation m@16 at step
+Test
+Method
+50
+100
+150
+250
+282
+p@1
+p@16
+m@16
+PAFT
+53.3
+55.0
+51.2
+38.7
+47.7
+43.5
+64.3
+47.9
++ cut off
+52.9
+54.0
+52.9
+51.9
+50.9
+42.7
+63.2
+47.5
++ cut off, cap
+50.7
+54.5
+52.8
+54.9
+45.2
+42.1
+67.2
+48.6
++ cut off, rationale only
+37.3
+35.5
+0.5
+—
+—
+25.1
+57.3
+29.2
+GRPO (matched reward)
+30.3
+48.9
+56.9
+55.8
+43.7
+48.5
+65.7
+51.6
+GRPO stay under 500 thinking tokens (median, every seed), mention the answer at most 11 times on
+average, and have under 2% repeated sentences. Table 5 tests this reading with three single-seed
+variants. Setting 𝑤𝑚= 0 for rationales cut off by the budget removes the late collapse (validation
+m@16 stays at 51–52 through step 282) but does not raise the peak, and additionally capping 𝑤𝑚
+at 0.5, so that prompts the model already solves stop favoring rationales that push 𝑤𝑚toward 1,
+changes little. Removing the gradient on the teacher-forced answer tokens, so that PAFT trains only
+the rationale, isolates the incentive: rationales shrink to a one-line guess of the answer (median 17
+thinking tokens by step 100), and validation accuracy falls to near zero by step 150 as the model stops
+writing well-formed answer tags. The drift is also not a sampling failure. In a second run of PAFT
+(𝑞=0.75, HotPotQA) that logs the resampling weights, their effective sample size (∑︁
+𝑚𝑤𝑚)2/∑︁
+𝑚𝑤2
+𝑚,
+averaged over prompts, is 66% of 𝑀up to the validation peak (steps 51–150) and 60% after it (steps
+201–282), and the share of prompts below 0.1𝑀stays near 10% (10% and 9%), while the mean
+response length grows from about 730 to 2,600 tokens and validation m@16 falls from 55.6 (step
+150) to 42.9 (step 282). Finite-𝑀resampling error therefore does not grow as PAFT drifts.
+38
+
+===== PAGE 39/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+H. Training Dynamics Figures
+0
+50
+100
+150
+200
+training step
+10−12
+10−8
+10−4
+100
+largest ̂Pθ(y * ∣x * ) in batch
+(a) FinQA
+0
+50
+100
+150
+200
+250
+training step
+(b) HotPotQA
+GARL q = 0.25
+GARL q = 0.5
+GARL q = 0.75
+Figure 4 | Cold-start escape on Gemma 4 E4B, one seed per run, on (a) FinQA and (b) HotPotQA: a
+lower bound on the largest per-prompt Monte Carlo estimate of 𝑃𝜽(y∗| x∗) in each training batch (log
+scale), which reflects the easiest prompt in the batch. With 𝑤𝑚= 𝑝𝜽(y∗| x∗, z(𝑚)), the estimate for
+rollout 𝑚’s prompt is the leave-one-out mean ¯𝑤¬𝑚. The runs did not log 𝑤𝑚, so we recover this from
+the logged minimum advantage in each batch, min 𝑐𝑚/𝑀𝑞: since 𝑐𝑚≥−( ¯𝑤¬𝑚)1−𝑞, with equality when
+𝑤𝑚= 0, the plotted | min 𝑐𝑚|1/(1−𝑞) is at most the largest ¯𝑤¬𝑚in the batch. GARL at 𝑞=1 is omitted
+because its advantages depend only on ratios of the 𝑤𝑚. On both benchmarks, 𝑞=0.75 escapes (its
+estimate rises to near 1) before 𝑞=0.5, although on HotPotQA held-out accuracy rose first at 𝑞=0.5
+(by step 150, against step 200 at 𝑞=0.75; evaluations every 50 steps), and both exceed prompted
+matched-reward GRPO in Table 1; 𝑞=0.25, plotted on FinQA only, does not escape within the training
+budget on either benchmark, and its accuracy stays at zero. This is the ordering that Section 3 predicts
+for gradient flow from a small 𝑝0: the escape time decreases with 𝑞(𝑇𝑞≥𝑇𝑞′ for 𝑞< 𝑞′, and 𝑇𝑞/𝑇𝑞′ →∞
+as 𝑝0 →0 by Theorem 3.2), and by Theorem 3.1 it is at least of order 𝑝−(1−𝑞)
+0
+/(1 −𝑞), which is large
+at low 𝑞.
+Collapse after escape.
+On Gemma 4 E4B MuSiQue, both runs that escaped later collapsed: at
+𝑞=0.75, validation m@16 reached 58.1 at step 250 and fell to 0.3 by step 300, as the pre-clip gradient
+norm rose from about 80 to over 104 and 90% of rationales ran to the thinking budget; at 𝑞=1 it
+peaked at 60.9 (step 150) and fell to 20.6 by step 250. Best-validation selection picks the pre-collapse
+checkpoint, so Table 1 is unaffected. To test whether the collapse is determined by the state at
+escape, we resumed the 𝑞=0.75 run from its step-250 checkpoint three times: with the weights only at
+learning rates 5 × 10−7 and 10−7, and with the weights and Adam state at 5 × 10−7. All three stayed
+stable through step 312 (pre-clip gradient norm below 80) and reached validation m@16 of 61.4–62.2
+(test 59.8–61.2). The resumed runs see a different order of training batches after step 250 than the
+original run, so its collapse is not determined by the step-250 weights or optimizer state. A full-state
+restart of the Gemma 4 E4B HotPotQA 𝑞=0.75 run from step 200, which also saw a different batch
+order, did collapse, so whether a run collapses after escape varies between runs. Table 1 reports the
+uninterrupted runs.
+39
+
+===== PAGE 40/40 =====
+How Fast Should a Model Commit to Supervision? Training Reasoning Models on the 𝐽𝑄Loss Continuum
+I. Limitations and future directions
+Limitations.
+The majority of experiments, and all multi-seed results, use Qwen 3 0.6B; Qwen 3 8B
+and Gemma 4 E4B runs are single-seed, and all reported runs use a fixed 𝑞. The cold-start theorems
+are scale-agnostic, and the cold-start ordering replicates at Qwen 3 8B on all three benchmarks and
+on Gemma 4 E4B on all three benchmarks (Section 5). GARL can become unstable at our default
+learning rate, with prompted inputs and after escaping cold start (Section H); with prompted inputs, a
+fifth of that rate avoided the collapse within two epochs in all three seeds on HotPotQA and MuSiQue,
+though on HotPotQA it returned when we trained for four epochs, and matched-reward GRPO barely
+trains at that rate (Section G). PAFT, which learns faster than matched-reward GRPO from prompted
+inputs, finishes behind it on HotPotQA and MuSiQue (Section G). As implemented, 𝐽𝑄estimators
+teacher-force one canonical completion, so unlike GRPO they do not benefit from a verifier that accepts
+other response formats. Annealed-𝑞schedules, including the three-phase recipe below, are untested.
+The convergence analysis is stylized: the lower bound survives interference between examples and
+discrete minibatch steps, but assumes exact per-example gradients (Section D.4), the matching upper
+bound is for a single example under gradient flow, and both assume a bounded score and exact-match
+supervision; general rewards are open.
+A three-phase post-training recipe.
+The continuum prescribes a regime-dependent recipe: at cold
+start (𝑃𝜽≈0), GARL at large 𝑞(≥0.75, scaling up with model size) breaches the Ω(1/𝑝0) bottleneck
+(PAFT degenerates here); with prompted inputs, PAFT at intermediate 𝑞is the more stable estimator;
+as 𝑃𝜽→1, the bias shrinks and annealing 𝑞→0 recovers the unbiased RB-RLOO estimator. Validating
+these switches empirically is future work.
+Multi-example dynamics.
+Apart from the lower bound (Section D.4), our convergence analysis
+considers a single example. Across examples, the dynamics on each 𝑝𝑖involve the kernel 𝐾𝑖𝑗=
+∇𝜽𝑃𝑖· ∇𝜽𝑃𝑗. Its interplay with the 𝑞-dependent weighting 𝑃−𝑞
+𝑗
+(potentially via NTK theory) could give
+matching upper bounds and characterize how dataset-level coverage emerges from gradient-level
+amplification.
+Annealing and richer posterior sampling.
+Principled schedule design adaptive to the current 𝑃𝜽,
+and automatic switching between GARL and PAFT, remain open. PAFT’s importance resampling from
+the prior pool fails at cold start (vanishing attenuation and particle degeneracy); learned proposals,
+MCMC, or infilling models conditioned on both x∗and y∗could extend PAFT to lower-𝑃𝜽regimes.
+Broader Impacts
+This work is methodological: we propose a loss family and corresponding gradient estimators for
+training reasoning language models, using publicly available checkpoints (Qwen 3) and benchmarks
+(FinQA, HotPotQA, MuSiQue); no new pre-trained models or datasets are released. The 𝐽𝑄continuum
+and its estimators (GARL, PAFT) enable post-training without annotated rationales, lowering the
+data bar for adapting reasoning models to specialized domains, low-resource languages, or settings
+where rationale annotations are expensive or unavailable. As with any post-training improvement,
+our methods could in principle be applied to fine-tune models for harmful applications; the same
+dual-use considerations apply to any RL-based post-training method (e.g., GRPO, RLHF), and our
+contributions at the level of the training objective remain compatible with existing safety-relevant
+training procedures.
+40

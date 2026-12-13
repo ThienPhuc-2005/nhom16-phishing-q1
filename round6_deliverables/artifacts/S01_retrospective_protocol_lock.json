@@ -1,0 +1,76 @@
+{
+  "schema_version": "round6_retrospective_protocol_lock_v1",
+  "task_id": "S01",
+  "locked_utc": "2026-12-13T11:20:00Z",
+  "protocol_nature": "RETROSPECTIVE_SECONDARY_ANALYSIS",
+  "disclosure": "Toàn bộ tập test nội bộ (18.575), tập thuần âm 8-LLM (10.035) và hai tập ngoài PhishPLENS (755), PhishVal v3 (2.000) đã được quan sát ở Round 4D/Round 5. Mọi phân tích mới trong Round 6 (N02–N05, S02–S03) là phân tích hồi cứu có khóa quy tắc tính toán, KHÔNG phải kiểm định tiền đăng ký độc lập mới.",
+  "upstream_dependencies": {
+    "D01": "D01_external_sources_audit.json",
+    "D02": "D02_dedup_provenance_table.json",
+    "K01": "K01_claims_audit_matrix.json",
+    "N01": "N01_literature_matrix.md",
+    "round5_lock_sha256": "a68fa62ec14a0dc37e83aac5a34bfb900c2d8962fdaa5d604f9acd4557eeec6e"
+  },
+  "frozen_system_parameters": {
+    "gate_name": "OODGate_1pct",
+    "tau_gate": 0.07666882867847398,
+    "gate_open_rule": "g4_dev_score >= tau_gate",
+    "tau_c1_cp95": 0.07240966707468033,
+    "tau_sys_closed": 0.08083929121494293,
+    "tau_c1_val_emp1pct": 0.231081,
+    "c1_positive_rule": "prob_phish_cal > tau",
+    "c1_two_thr_open_tau": 0.5,
+    "llm_clip_bounds": [-20.0, 20.0],
+    "qwen_platt": {"a": 0.029659044077258574, "b": 0.3307117780943081},
+    "gemma_platt": {"a": 0.007816792384993708, "b": 0.33875400257087923},
+    "decoupled_llm_open_rule": "s2_logit_diff > 0.0 (when gate_open == 1 and s2_valid == 1)",
+    "fallback_rule": "if gate_open == 1 and s2_valid == 0: use C1 at tau_closed (0.08083929121494293, or 0.231081 for Variant B)"
+  },
+  "primary_descriptive_focus": {
+    "dataset": "PhishPLENS (n=755, 600 clusters)",
+    "comparison": "Decoupled_Qwen_closed081_logit0 - TwoThr_C1_closed081_open05",
+    "direction": "LLM decoupled minus zero-LLM baseline (positive = higher Macro-F1 / higher Recall; negative = lower FPR)",
+    "required_co_metrics": ["delta_macro_f1", "delta_fp", "delta_fn", "delta_fpr", "delta_recall", "fp_budget_feasibility_B"],
+    "note": "Ưu tiên tổ chức trình bày hồi cứu vì hai cấu hình giữ chung cổng; hiệu số Macro-F1 dương KHÔNG cho phép tuyên bố đạt trần FPR 1%."
+  },
+  "simultaneous_8_comparison_family": {
+    "models": ["Decoupled_Qwen_closed081_logit0", "Decoupled_Gemma_closed081_logit0"],
+    "controls": ["TwoThr_C1_closed081_open05", "C1_at_0.072410"],
+    "datasets": ["PhishPLENS", "PhishVal_v3"],
+    "secondary_single_c1_controls": ["C1_at_0.080839", "C1_at_0.231081"],
+    "internal_retrospective_dataset": "TrackA_Test_18575",
+    "no_cross_domain_pooling": true
+  },
+  "resampling_and_multiplicity": {
+    "unit": "cluster_group_id",
+    "stratification": "2 strata: (1) clusters with >=1 positive row, (2) pure-negative clusters; resample original cluster count with replacement within each stratum; paired draws shared across all policies.",
+    "n_bootstrap_primary": 50000,
+    "seed_primary": 20261213,
+    "stability_check_seeds": [20261213, 20261214, 20261215],
+    "ci_nominal": 0.95,
+    "ci_bonferroni_8": 0.99375,
+    "bonferroni_alpha_per_test": 0.00625,
+    "stopping_and_reporting_rules": [
+      "Công bố đồng thời đủ 8 hiệu số Macro-F1, giữ nguyên kết quả âm hoặc chứa 0.",
+      "Không gộp PhishPLENS và PhishVal v3 thành một mẫu số chung.",
+      "Nếu số cụm bất đồng quá nhỏ (ví dụ <= 5 cụm) hoặc đầu mút phân vị 99,375% dao động giữa 3 seed > 0,15 điểm phần trăm, chỉ báo số đếm và khoảng mô tả, không phát biểu ý nghĩa thống kê.",
+      "Nêu rõ khoảng bootstrap chỉ phản ánh bất định lấy mẫu theo cụm có điều kiện trên 1 checkpoint cố định, không phải độ ổn định khi huấn luyện lại (C10).",
+      "Hiệu chỉnh Bonferroni không xóa tính hồi cứu của việc đã xem dữ liệu ở Round 5."
+    ]
+  },
+  "sensitivity_suite_S03": [
+    "PhishPLENS nguyên gốc (n=755)",
+    "PhishPLENS bỏ 111 thư crafted (n=644, 267 âm)",
+    "PhishPLENS bỏ 6 dòng thuộc 3 cặp xung đột text_sha256 (n=749)",
+    "PhishPLENS tách ham (246) vs spam (132) và theo nguồn con (university, private, crafted) + ngôn ngữ",
+    "PhishVal v3 tách original_v1 (100 mẫu email/SMS, 20 cụm) vs generated_v3 (1.900 mẫu, 52 khuôn)",
+    "Bỏ từng cụm có FP (leave-one-FP-cluster-out) trên PhishVal v3 và PhishPLENS",
+    "Tách riêng FPR theo email, FPR theo cụm thuần âm và bảng cụm hỗn hợp trên cả 3 tập + 8-LLM thuần âm (10.035)"
+  ],
+  "permutation_audit_N05": {
+    "n_permutations": 1000,
+    "seed": 20261213,
+    "scope": "Xáo ngẫu nhiên điểm z trong tập hợp lệ V (bản toàn tập V và bản phân tầng theo nguồn con), giữ nguyên tập giá trị điểm, cổng, cờ hợp lệ và số cảnh báo tại z > 0.",
+    "interpretation_guardrail": "Hoán vị từng dòng phá cấu trúc cụm nên chỉ dùng làm đối chứng mô tả khả năng xếp hạng của điểm trên V, KHÔNG dùng làm p-value suy luận theo cụm."
+  }
+}

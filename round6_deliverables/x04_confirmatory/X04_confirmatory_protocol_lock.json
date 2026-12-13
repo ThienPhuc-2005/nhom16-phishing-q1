@@ -1,0 +1,85 @@
+{
+  "schema_version": "round6_x04_confirmatory_protocol_lock_v1",
+  "protocol_status": "PRE_DOWNLOAD_CONFIRMATORY_LOCK",
+  "created_utc": "2026-12-13T12:22:54Z",
+  "target_unseen_source": {
+    "name": "E-PhishLLM (Pajola et al., ACM CCS AISec 2025)",
+    "repository": "https://github.com/pajola/e-phishGen",
+    "raw_url": "https://raw.githubusercontent.com/pajola/e-phishGen/main/ephishLLM.json",
+    "license": "CC-BY-4.0",
+    "not_downloaded_at_lock_time": true,
+    "schema_expected": {
+      "subject_key": "Subject",
+      "body_key": "Body",
+      "label_key": "type",
+      "lang_key": "Language"
+    }
+  },
+  "frozen_artifacts_sha256": {
+    "c1_track_a_best_pt": "93a8eb7deae93e10fef791d2feeaeaf5d09d886fe4ffd160b1fea7405c1520a1",
+    "phase0_dev_gate_model_pkl": "f0ddf5a8918eb8d99b667c2be40fa7508e05cccfb074ceb56c10c15f0385a8d2",
+    "round5_v25_sanitizer_py": "c14d0c6309385663148ed03d9a486abaa3657c26c95acd0a6c9ab2b5d3d73c66",
+    "system_prompt_sha256": "8425bd2c6137a8d04e70111881905c7647682f8a94408036458780052371d2dc",
+    "few_shot_messages_count": 12,
+    "few_shot_sha256": "5afe15871188f746c558bb400d1b044683ee190d85102b866c877f2ab69f259c",
+    "user_wrapper": "<email_content>\n{body}\n</email_content>",
+    "full_prompt_complete_sha256": "746311fbbe0ac7b1cc86b2fd34a8abefb9fa3977119cb7f38223fea0378a9692",
+    "phase1_runner_py_sha256": "52e72120ec929e9a5dc8ba88326a85e4521e848c39fc85795524adc10d825720"
+  },
+  "frozen_decision_parameters": {
+    "gate_name": "OODGate_1pct",
+    "tau_gate": 0.07666882867847398,
+    "gate_rule": "g4_dev_score >= tau_gate",
+    "tau_c1_cp95": 0.07240966707468033,
+    "tau_sys_closed": 0.08083929121494293,
+    "tau_c1_val1": 0.231081,
+    "tau_open_c1_twothr": 0.5,
+    "c1_rule": "prob_phish_cal > tau",
+    "llm_clip_bounds": [
+      -20.0,
+      20.0
+    ],
+    "qwen_model_id": "Qwen/Qwen3.5-9B",
+    "qwen_precision": "nf4_4bit",
+    "qwen_platt": {
+      "a": 0.029659044077258574,
+      "b": 0.3307117780943081
+    },
+    "gemma_model_id": "google/gemma-4-12B-it",
+    "gemma_precision": "nf4_4bit",
+    "gemma_platt": {
+      "a": 0.007816792384993708,
+      "b": 0.33875400257087923
+    },
+    "decoupled_llm_open_rule": "s2_logit_diff > 0.0 when gate_open==1 and s2_valid==1",
+    "fallback_rule": "if gate_open==1 and s2_valid==0: C1 at tau_sys_closed (0.08083929121494293)"
+  },
+  "inclusion_exclusion_and_clustering": {
+    "exclusion_rules": [
+      "Drop records with missing/invalid binary label not in {0, 1}.",
+      "Drop records whose cleaned canonical text via frozen clean_email_v2_5() is empty (< 5 chars).",
+      "Drop any record matching exact text_sha256 or body_sha256 of ALL 134,853 Track-A/unseen rows OR 2,755 PhishPLENS/PhishVal rows (log exact drop count)."
+    ],
+    "clustering_rule": "Deterministic graph connected components on exact text_sha256 + TF-IDF (word 1-2gram, max_features=25000, sublinear_tf) cosine >= 0.85.",
+    "deterministic_size_lock": "If eligible corpus > 2,000 rows, sort all cluster_ids ascending by sha256(f'X04_20261213::{cluster_id}') BEFORE inspecting any labels or model scores, and include whole clusters sequentially until cumulative rows >= 2,000 (target ~1,000 pure-negative clusters per sample-size simulation; keeps whole clusters intact; NEVER retuned).",
+    "target_rows_min": 2000
+  },
+  "confirmatory_analysis_plan": {
+    "primary_confirmatory_comparison": "Decoupled_Qwen (closed 0.080839 / open z>0) minus TwoThr_C1 (closed 0.080839 / open 0.5)",
+    "primary_metric": "delta_Macro_F1 (percentage points), two-sided 95% CI via B=50,000 paired 2-stratum cluster bootstrap (seed=20261213)",
+    "secondary_descriptive_controls": [
+      "Decoupled_Gemma vs TwoThr_C1",
+      "Decoupled_Qwen vs C1_0.072410",
+      "Decoupled_Gemma vs C1_0.072410",
+      "Locked_Platt vs Rule_A"
+    ],
+    "budget_certification_rule_alpha_1pct": {
+      "unit_primary": "pure_negative_cluster_FPR",
+      "method_primary": "Exact one-sided 95% Clopper-Pearson upper bound <= 1.0% on pure-negative clusters (valid even at 0 FP; never use 0-FP bootstrap alone!)",
+      "row_fpr_co_check": "Report email-level FPR, cluster-bootstrap 95% one-sided UB (only when FP > 0), and fixed-branch budget B = floor(0.01*N0) - FP(F)."
+    },
+    "conditional_recall_rule": "Evaluate confirmatory recall gain at common 1% budget ONLY IF BOTH Decoupled_Qwen and TwoThr_C1 satisfy the locked budget certification rule. If either fails (or B < 0), publish the negative/unmet budget result honestly and DO NOT select a new threshold on this corpus.",
+    "zero_reuse_rule": "Run inference ONCE. Do NOT re-tune thresholds, gate, or Platt parameters on E-PhishLLM."
+  },
+  "sample_size_simulation_summary": "Không bao giờ dùng riêng bootstrap 95% khi số FP = 0 vì cận trên bootstrap suy biến về 0% (độ phủ 0%). Cần ít nhất M >= 300 cụm thuần âm để ngay cả 0 FP mới đạt CP95 UB <= 1% (0,994%), và M ~ 1.000 cụm thuần âm để đạt công suất ~81,6% chứng nhận trần 1% khi FPR cụm thực = 0,3% (tối đa 4 cụm FP trên 1.000 cụm -> UB = 0,913%)."
+}

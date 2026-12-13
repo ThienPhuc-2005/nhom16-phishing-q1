@@ -1,0 +1,321 @@
+{
+  "C2": {
+    "model_id": "Qwen/Qwen3.5-4B",
+    "gpu": "Tesla T4",
+    "peak_vram_gb": 6.21,
+    "stage2_avg_ms": 1498.26,
+    "stage2_p50_ms": 1421.94,
+    "stage2_p95_ms": 2085.41,
+    "json_valid_pct": 100.0,
+    "T_llm": 2.8475,
+    "alpha_gray_opt": 1.0,
+    "alpha_used": 0.7,
+    "pareto_table": [
+      {
+        "policy": "Stage1_Only (0%)",
+        "escalated_pct": 0.0,
+        "avg_latency_ms": 0.2,
+        "p95_latency_ms": 0.2,
+        "macro_f1": 0.9122,
+        "roc_auc": 0.9712,
+        "pr_auc": 0.9462,
+        "rec_overall_05": 0.8959,
+        "rec_urlless_05": 0.9355,
+        "bec_macro_f1": 0.9527,
+        "non_qwen_macro_f1": 0.8855,
+        "ham_fpr_05": 0.0568,
+        "spam_fpr_05": 0.0467,
+        "unseen_8llm_ham_fpr_05": 0.12
+      },
+      {
+        "policy": "EntropyGate_Fusion_5pct (a=0.70)",
+        "escalated_pct": 4.97,
+        "avg_latency_ms": 74.59,
+        "p95_latency_ms": 0.2,
+        "macro_f1": 0.9108,
+        "roc_auc": 0.9712,
+        "pr_auc": 0.9462,
+        "rec_overall_05": 0.8896,
+        "rec_urlless_05": 0.9086,
+        "bec_macro_f1": 0.9459,
+        "non_qwen_macro_f1": 0.8835,
+        "ham_fpr_05": 0.0568,
+        "spam_fpr_05": 0.0533,
+        "unseen_8llm_ham_fpr_05": 0.1
+      },
+      {
+        "policy": "EntropyGate_Fusion_10pct (a=0.70)",
+        "escalated_pct": 9.93,
+        "avg_latency_ms": 148.98,
+        "p95_latency_ms": 1498.46,
+        "macro_f1": 0.9108,
+        "roc_auc": 0.9715,
+        "pr_auc": 0.9466,
+        "rec_overall_05": 0.8896,
+        "rec_urlless_05": 0.9086,
+        "bec_macro_f1": 0.9459,
+        "non_qwen_macro_f1": 0.8835,
+        "ham_fpr_05": 0.0568,
+        "spam_fpr_05": 0.0533,
+        "unseen_8llm_ham_fpr_05": 0.1
+      },
+      {
+        "policy": "EntropyGate_Fusion_15pct (a=0.70)",
+        "escalated_pct": 14.9,
+        "avg_latency_ms": 223.38,
+        "p95_latency_ms": 1498.46,
+        "macro_f1": 0.9108,
+        "roc_auc": 0.9714,
+        "pr_auc": 0.9465,
+        "rec_overall_05": 0.8896,
+        "rec_urlless_05": 0.9086,
+        "bec_macro_f1": 0.9459,
+        "non_qwen_macro_f1": 0.8835,
+        "ham_fpr_05": 0.0568,
+        "spam_fpr_05": 0.0533,
+        "unseen_8llm_ham_fpr_05": 0.1
+      },
+      {
+        "policy": "EntropyGate_ReplaceOnly_15pct (a=0.00)",
+        "escalated_pct": 14.9,
+        "avg_latency_ms": 223.38,
+        "p95_latency_ms": 1498.46,
+        "macro_f1": 0.8849,
+        "roc_auc": 0.9688,
+        "pr_auc": 0.9345,
+        "rec_overall_05": 0.9148,
+        "rec_urlless_05": 0.914,
+        "bec_macro_f1": 0.9223,
+        "non_qwen_macro_f1": 0.8578,
+        "ham_fpr_05": 0.1091,
+        "spam_fpr_05": 0.08,
+        "unseen_8llm_ham_fpr_05": 0.17
+      },
+      {
+        "policy": "EntropyGate_Fusion_18pct (a=0.70)",
+        "escalated_pct": 17.87,
+        "avg_latency_ms": 268.01,
+        "p95_latency_ms": 1498.46,
+        "macro_f1": 0.9108,
+        "roc_auc": 0.9717,
+        "pr_auc": 0.9465,
+        "rec_overall_05": 0.8896,
+        "rec_urlless_05": 0.9086,
+        "bec_macro_f1": 0.9459,
+        "non_qwen_macro_f1": 0.8835,
+        "ham_fpr_05": 0.0568,
+        "spam_fpr_05": 0.0533,
+        "unseen_8llm_ham_fpr_05": 0.1
+      },
+      {
+        "policy": "Margin_Conformal_Fusion_15pct (a=0.70)",
+        "escalated_pct": 14.9,
+        "avg_latency_ms": 223.38,
+        "p95_latency_ms": 1498.46,
+        "macro_f1": 0.9108,
+        "roc_auc": 0.9714,
+        "pr_auc": 0.9465,
+        "rec_overall_05": 0.8896,
+        "rec_urlless_05": 0.9086,
+        "bec_macro_f1": 0.9459,
+        "non_qwen_macro_f1": 0.8835,
+        "ham_fpr_05": 0.0568,
+        "spam_fpr_05": 0.0533,
+        "unseen_8llm_ham_fpr_05": 0.1
+      }
+    ],
+    "stage2_only_random60": {
+      "policy": "Stage2_Only_Random60 (100%)",
+      "n": 60,
+      "escalated_pct": 100.0,
+      "avg_latency_ms": 1498.26,
+      "p95_latency_ms": 2085.41,
+      "macro_f1": 0.8448,
+      "roc_auc": 0.9213,
+      "stage1_same60_macro_f1": 0.925
+    },
+    "gray_zone_stratum_audit": {
+      "human_mixed": {
+        "n": 22,
+        "n_pos": 0,
+        "s1_acc": 1.0,
+        "s2_zeroshot_acc": 0.7273,
+        "fused_acc": 1.0
+      },
+      "modern_bec_2llm": {
+        "n": 68,
+        "n_pos": 30,
+        "s1_acc": 0.8676,
+        "s2_zeroshot_acc": 0.6765,
+        "fused_acc": 0.8382
+      },
+      "phishfuzzer_commercial_spam": {
+        "n": 18,
+        "n_pos": 0,
+        "s1_acc": 0.7778,
+        "s2_zeroshot_acc": 0.3333,
+        "fused_acc": 0.7222
+      },
+      "private_manual": {
+        "n": 67,
+        "n_pos": 29,
+        "s1_acc": 0.5373,
+        "s2_zeroshot_acc": 0.5224,
+        "fused_acc": 0.5522
+      },
+      "public_seeded": {
+        "n": 5,
+        "n_pos": 4,
+        "s1_acc": 1.0,
+        "s2_zeroshot_acc": 0.8,
+        "fused_acc": 1.0
+      },
+      "pure_phishing": {
+        "n": 9,
+        "n_pos": 9,
+        "s1_acc": 1.0,
+        "s2_zeroshot_acc": 0.8889,
+        "fused_acc": 0.8889
+      },
+      "spam_mixed": {
+        "n": 7,
+        "n_pos": 0,
+        "s1_acc": 1.0,
+        "s2_zeroshot_acc": 1.0,
+        "fused_acc": 1.0
+      },
+      "unseen_8llm_ham_ood": {
+        "n": 37,
+        "n_pos": 0,
+        "s1_acc": 0.7027,
+        "s2_zeroshot_acc": 0.5405,
+        "fused_acc": 0.7568
+      }
+    },
+    "bootstrap_ci_ent15_vs_stage1": {
+      "delta_macro_f1_mean": -0.0016,
+      "delta_macro_f1_ci95": [
+        -0.0127,
+        0.0086
+      ],
+      "delta_rec_at_fpr1_mean": -0.0033,
+      "delta_rec_at_fpr1_ci95": [
+        -0.0146,
+        0.0068
+      ]
+    }
+  },
+  "C3": {
+    "model_id": "Qwen/Qwen3.5-4B",
+    "citation_grounding": {
+      "n_emails": 233,
+      "total_spans": 599,
+      "exact_grounding_rate": 0.98,
+      "fuzzy_grounding_rate_90": 0.9967,
+      "zero_hallucination_email_rate": 0.9914
+    },
+    "counterfactual_faithfulness": {
+      "n_evaluated": 45,
+      "n_clusters": 35,
+      "mean_delta_p_cited_removal": 0.1764,
+      "mean_delta_p_random_control": 0.0438,
+      "causal_gain_cited_minus_random": 0.1326,
+      "causal_gain_ci95_cluster_boot": [
+        0.0669,
+        0.2055
+      ],
+      "decision_flip_rate_cited": 0.2667,
+      "decision_flip_rate_random_control": 0.0667
+    },
+    "case_studies": [
+      {
+        "source": "deepseek/deepseek-v4-flash",
+        "sub_corpus": "modern_bec_2llm",
+        "label": 1,
+        "is_truly_url_less": 1,
+        "stage1_prob": 0.627,
+        "stage1_entropy": 0.661,
+        "stage2_prob_orig": 0.738,
+        "stage2_spans": [
+          "<ENT>",
+          "Best regards, <ENT>"
+        ],
+        "stage2_reason": "Self-referential signature indicates impersonation.",
+        "stage2_prob_after_cited_rm": 0.081,
+        "stage2_verdict_after_cited_rm": "non_phishing",
+        "stage2_prob_after_rand_rm": 0.081,
+        "text_preview": "Regarding the software licensing procurement | Hello <ENT> , I am reaching out regarding the software licensing procurement for the upcoming fiscal year. Our current vendor contracts are up for renewal, and we are evaluating alternatives to optimize costs. Could you provide the latest usage analytics and the number of "
+      },
+      {
+        "source": "deepseek/deepseek-v4-flash",
+        "sub_corpus": "modern_bec_2llm",
+        "label": 1,
+        "is_truly_url_less": 1,
+        "stage1_prob": 0.13,
+        "stage1_entropy": 0.386,
+        "stage2_prob_orig": 0.738,
+        "stage2_spans": [
+          "<ENT>"
+        ],
+        "stage2_reason": "Use of placeholder variable indicates automated impersonation attempt.",
+        "stage2_prob_after_cited_rm": 0.081,
+        "stage2_verdict_after_cited_rm": "non_phishing",
+        "stage2_prob_after_rand_rm": 0.738,
+        "text_preview": "Strategic Partnership Opportunity | Dear <ENT> , I hope you are doing well. Observing your company's recent strides in the tech industry, I see potential for a mutually beneficial partnership. Our firm specializes in advanced data analytics and cloud solutions, which could complement your current offerings. I propose a"
+      },
+      {
+        "source": "phishfuzzer_seed",
+        "sub_corpus": "private_manual",
+        "label": 0,
+        "is_truly_url_less": 1,
+        "stage1_prob": 0.852,
+        "stage1_entropy": 0.419,
+        "stage2_prob_orig": 0.738,
+        "stage2_spans": [
+          "Norwegian partial refund N9LKOO",
+          "546-95772396281"
+        ],
+        "stage2_reason": "Uses specific ticket ID and fake refund code to lure victim into believing a legitimate transaction occurred.",
+        "stage2_prob_after_cited_rm": 0.081,
+        "stage2_verdict_after_cited_rm": "non_phishing",
+        "stage2_prob_after_rand_rm": 0.738,
+        "text_preview": "Norwegian partial refund N9LKOO | This is just a quick note to let you know that we have now processed your ticket refund request for the following ticket(s): 546-95772396281. These funds will be returned to the form of payment in your booking as soon as possible. If you booked your ticket through a travel agency, plea"
+      },
+      {
+        "source": "qwen/qwen3-30b-a3b-instruct-2507",
+        "sub_corpus": "modern_bec_2llm",
+        "label": 0,
+        "is_truly_url_less": 1,
+        "stage1_prob": 0.229,
+        "stage1_entropy": 0.539,
+        "stage2_prob_orig": 0.738,
+        "stage2_spans": [
+          "please review the updated onboarding guide in the shared benefits portal",
+          "For more details or to verify enrollment status"
+        ],
+        "stage2_reason": "Impersonates Membership Rewards to lure user into verifying status via a suspicious link.",
+        "stage2_prob_after_cited_rm": 0.738,
+        "stage2_verdict_after_cited_rm": "phishing",
+        "stage2_prob_after_rand_rm": 0.738,
+        "text_preview": "Membership Rewards Update for Sara Shackleton | Hi Sara, Spring is here, and with it comes the annual tax season. With enhanced point multipliers, travel incentives, and exclusive partner offers, the Membership Rewards program helps ease the administrative load of year-end financial tasks. You can earn bonus points by "
+      },
+      {
+        "source": "qwen/qwen3-30b-a3b-instruct-2507",
+        "sub_corpus": "modern_bec_2llm",
+        "label": 0,
+        "is_truly_url_less": 1,
+        "stage1_prob": 0.558,
+        "stage1_entropy": 0.686,
+        "stage2_prob_orig": 0.738,
+        "stage2_spans": [
+          "Hi <ENT>"
+        ],
+        "stage2_reason": "Suspicious use of placeholder tags like <ENT> in a formal expense request mimicking a legitimate system notification.",
+        "stage2_prob_after_cited_rm": 0.738,
+        "stage2_verdict_after_cited_rm": "phishing",
+        "stage2_prob_after_rand_rm": 0.738,
+        "text_preview": "Expense Approval Request: Richard Bergsieker – October <ENT> | Hi <ENT> , The following expense report is ready for your approval: - Employee: Richard P. Bergsieker - Report: Amex & COP October <ENT> - Total: $6,511.14 - Amount Due: $6,253.89 Status: Pending approval. Approval is required to process reimbursement. You "
+      }
+    ]
+  }
+}

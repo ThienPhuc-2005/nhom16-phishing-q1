@@ -1,0 +1,33 @@
+# Heavy datasets, model weights, staging archives & caches (kept local, never bloat git/worktrees)
+datasets/
+**/_stage_upload/
+papers_ref/universal-brain/
+
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.onnx
+*.ckpt
+*.parquet
+*.npz
+*.pkl
+*.zip
+*.tar
+*.tar.gz
+*.gz
+*.7z
+*.rar
+*.jsonl
+*.eml
+
+# Python / Jupyter / Office temp files
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+~$*
+
+# Secrets
+.env
+.env.*
+kaggle.json

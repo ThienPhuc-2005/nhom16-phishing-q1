@@ -1,0 +1,149 @@
+{
+  "stage1_model": "C1.2.1 M3_Full_C1_Invariant (XLM-RoBERTa-base + 16-tab)",
+  "method": "Batched Span-Occlusion Extractive Top-k (k<=3) with exact 16-feature recomputation",
+  "gpu": "Tesla T4",
+  "parity_max_abs_diff": 0.001087,
+  "all_evaluated": {
+    "n_emails": 382,
+    "n_clusters": 332,
+    "comprehensiveness_top": 0.0526,
+    "comprehensiveness_rand": 0.0022,
+    "causal_gain_comp": 0.0505,
+    "causal_gain_ci95_cluster_boot": [
+      0.0293,
+      0.0757
+    ],
+    "comp_ratio_vs_rand": 24.45,
+    "sufficiency_top": 0.032,
+    "flip_rate_top": 0.055,
+    "flip_rate_rand": 0.0052,
+    "avg_xai_ms_per_email": 67.71,
+    "p95_xai_ms_per_email": 107.3
+  },
+  "predicted_phishing_only": {
+    "n_emails": 192,
+    "n_clusters": 153,
+    "comprehensiveness_top": 0.0826,
+    "comprehensiveness_rand": -0.0011,
+    "causal_gain_comp": 0.0837,
+    "causal_gain_ci95_cluster_boot": [
+      0.0458,
+      0.1304
+    ],
+    "comp_ratio_vs_rand": 82567.34,
+    "sufficiency_top": 0.0655,
+    "flip_rate_top": 0.0885,
+    "flip_rate_rand": 0.0,
+    "avg_xai_ms_per_email": 70.31,
+    "p95_xai_ms_per_email": 107.75
+  },
+  "predicted_benign_only": {
+    "n_emails": 190,
+    "n_clusters": 182,
+    "comprehensiveness_top": 0.0224,
+    "comprehensiveness_rand": 0.0055,
+    "causal_gain_comp": 0.0169,
+    "causal_gain_ci95_cluster_boot": [
+      0.0036,
+      0.0346
+    ],
+    "comp_ratio_vs_rand": 4.08,
+    "sufficiency_top": -0.0018,
+    "flip_rate_top": 0.0211,
+    "flip_rate_rand": 0.0105,
+    "avg_xai_ms_per_email": 65.09,
+    "p95_xai_ms_per_email": 106.39
+  },
+  "urlless_phishing_only": {
+    "n_emails": 59,
+    "n_clusters": 52,
+    "comprehensiveness_top": 0.1137,
+    "comprehensiveness_rand": -0.0015,
+    "causal_gain_comp": 0.1152,
+    "causal_gain_ci95_cluster_boot": [
+      0.0443,
+      0.1978
+    ],
+    "comp_ratio_vs_rand": 113688.72,
+    "sufficiency_top": 0.0602,
+    "flip_rate_top": 0.1186,
+    "flip_rate_rand": 0.0,
+    "avg_xai_ms_per_email": 78.11,
+    "p95_xai_ms_per_email": 108.42
+  },
+  "sample_explanations": [
+    {
+      "row_id": 56336,
+      "sub_corpus": "modern_bec_2llm",
+      "is_truly_url_less": 1,
+      "p_yhat_orig": 0.9973159432411194,
+      "comp_top": 0.9824672443792224,
+      "comp_rand": 0.0023856759071350098,
+      "suff_top": 0.0003389120101928711,
+      "flip_top": 1,
+      "top_spans": [
+        "Hi <ENT> , We’ve identified a discrepancy in invoice #INV- <ENT> -5512",
+        "Please reply directly with clarification or updated details."
+      ]
+    },
+    {
+      "row_id": 9696,
+      "sub_corpus": "public_seeded",
+      "is_truly_url_less": 0,
+      "p_yhat_orig": 0.9960017204284668,
+      "comp_top": 0.9819033090025187,
+      "comp_rand": -0.0018102526664733887,
+      "suff_top": -0.0017856359481811523,
+      "flip_top": 1,
+      "top_spans": [
+        "Dear Citizen, You have received a summons regarding outstanding debt.",
+        "Please click the link below to securely access the full legal document and respond online.",
+        "This message is from a trusted source."
+      ]
+    },
+    {
+      "row_id": 56777,
+      "sub_corpus": "modern_bec_2llm",
+      "is_truly_url_less": 1,
+      "p_yhat_orig": 0.99757319688797,
+      "comp_top": 0.9817393496632576,
+      "comp_rand": 2.0503997802734375e-05,
+      "suff_top": -0.0003923773765563965,
+      "flip_top": 1,
+      "top_spans": [
+        "Urgent software deliverables for Q3 audit",
+        "Once you've completed the purchase, you'll receive a link to download the full, licensed versions.",
+        "This includes the following items on your list: - Windows 11 Enterprise"
+      ]
+    },
+    {
+      "row_id": 14634,
+      "sub_corpus": "public_seeded",
+      "is_truly_url_less": 1,
+      "p_yhat_orig": 0.9981347918510437,
+      "comp_top": 0.9782722294330597,
+      "comp_rand": -0.00010156631469726562,
+      "suff_top": 0.00038492679595947266,
+      "flip_top": 1,
+      "top_spans": [
+        "Hello, We're excited to announce a fantastic new product that we believe you'll love.",
+        "New Product Update - Don't Miss Out!"
+      ]
+    },
+    {
+      "row_id": 192991,
+      "sub_corpus": "pure_phishing",
+      "is_truly_url_less": 0,
+      "p_yhat_orig": 0.9977498650550842,
+      "comp_top": 0.9774315916001797,
+      "comp_rand": 0.000156402587890625,
+      "suff_top": -6.258487701416016e-06,
+      "flip_top": 1,
+      "top_spans": [
+        "Credit Union National Association Security Center You have 1 new Security Message Alert!",
+        "New Message"
+      ]
+    }
+  ],
+  "elapsed_sec": 26.3
+}

@@ -1,0 +1,4769 @@
+
+===== PAGE 1/59 =====
+https://github.com/SakanaAI/AutoSim
+2026-12-10
+Programmatic Discovery of Physical Dynamics
+Dennis G. Wilson1,2, Robert Tjarko Lange1, Aravinth Kulanthaivelu1 and Stefania Druga1
+1Sakana AI, 2ISAE-Supaero
+Science often advances when theory and measurement disagree. That theory, as a mathematical model or a
+computer simulation, has historically been written by hand. Machine learning can now fit data automatically,
+but the result is often a black box that predicts without providing a clear, physical explanation. Here we show
+that simulation programs can instead be learned from data. We introduce programmatic regression, the search
+for complete programs that reproduce data, and AutoSim, a system in which coding agents write, execute,
+and iteratively revise such programs against measurements. Among the compared learned methods, AutoSim
+achieves the lowest median terminal prediction error on 9 of 20 physical datasets. A manual audit of three
+generated solvers identified the physical terms and numerical schemes they implement, showing that programs
+produced by AutoSim can be executed, read, and edited like hand-written simulation software. In formative
+interviews, 13 scientists emphasized that trusting such models requires checking physical plausibility alongside
+accuracy, tracking changes across versions, and testing on independent data. Together, these results show that
+programmatic regression opens a direct path from scientific data to automated, testable physical understanding.
+Data
+Comparison
+Program
+❯ AutoSim
+Agent
+Knowledge
+Base
+Human
+Expert
+Dataset & 
+Evaluation
+t+1
+t+16
+t+32
+t+48
+t+64
+t+80
+t+96
+Ground truth
+AutoSim
+DISCO
+CNext U-Net
+10⁻⁸
+10⁻³
+10²
+vRMSE
+Acoustic discontinuous
+4
+16
+32
+96
+rollout step
+0.0
+0.8
+correlation
+10⁻²
+10⁰
+10²
+Multi-quadrant Euler
+4
+16
+32
+95
+rollout step
+0.0
+0.8
+AutoSim
+ShinkaEvolve
+SymTorch
+DISCO
+FNO
+CNext U-Net
+vRMSE
+corr. dur.
+t+4
+t+16
+t+32
+t+max
+interpretable
+AutoSim
+8
+6
+7
+9
+9
+ShinkaEvolve
+4
+8
+3
+2
+6
+SymTorch
+1
+0
+1
+1
+2
+PySR
+0
+0
+0
+0
+1
+non-interpretable
+DISCO
+6
+4
+7
+7
+3
+FNO
+1
+1
+2
+1
+0
+CNext U-Net
+1
+1
+0
+0
+0
+U-Net
+0
+0
+0
+0
+0
+20 datasets; a tie counts for each tied method.
+a AutoSim loop
+b Rollouts, Acoustic discontinuous
+c Rollout error and correlation
+d Datasets where each method is best
+Figure 1 | a, AutoSim uses coding agents to iteratively refine simulation programs to match data.
+We compare AutoSim to methods in program search, symbolic regression, and deep learning. b, An
+example comparison of long-horizon autoregressive rollout on acoustics data. c, Autoregressive
+rollouts are used for quantitative analysis; two example datasets are shown. Methods are scored on
+vRMSE at three horizons and trajectory end, and on the fraction of the horizon for which correlation
+remains at or above 0.8. d, First-place counts among eight methods on the 20 datasets; a tie counts
+for each tied method. AutoSim is most often the best method at long-horizon prediction.
+Corresponding author(s): Dennis G. Wilson (denniswilson@sakana.ai)
+arXiv:2612.11280v2  [cs.AI]  9 Dec 2026
+
+===== PAGE 2/59 =====
+Programmatic Discovery of Physical Dynamics
+1. Introduction
+Many physical systems are currently understood through the use of numerical simulations, which
+domain experts build through the expression of mathematical and physical properties underlying
+the system. Simulations established the role of atmospheric CO2 in climate change (Manabe and
+Wetherald, 1967), the life cycles of stars (Paczynski, 1970) and the formation of cosmic structure
+(Springel et al., 2005). Each was compared with observations, and disagreements revealed missing
+mechanisms or wrong assumptions. However, understanding sources of error in a simulation program’s
+output compared to data is slow, manual work requiring a high level of specialization in a physics
+domain as well as computer programming.
+Machine learning offers a faster route from data to prediction. Deep neural networks have been used
+to forecast weather more accurately than established numerical methods (Alet et al., 2026; Lam et al.,
+2023) and to predict the structures of interacting biomolecules (Abramson et al., 2024). However,
+verifying how such models represent the physical mechanisms underlying the data is difficult (Cuomo
+et al., 2022; Krenn et al., 2022). To ensure scientific progress, an understanding of the mechanisms
+underlying the data is paramount; models must be accurate to be useful, and they must also be open
+to inspection.
+One solution to this has been to build physical structure into the neural network (Li et al., 2021;
+Morel et al., 2025; Raissi et al., 2019). An alternative family of methods searches for equations
+that scientists can directly examine, by evolving symbolic expressions (Cranmer, 2023; Schmidt and
+Lipson, 2009), by selecting terms from a library of candidates under physical constraints (Brunton
+et al., 2016; Rudy et al., 2017), or by using neural networks and language models to propose them
+(Cranmer et al., 2020; Shojaee et al., 2025a). Equations are only one part of a simulation, though,
+and much of the development cycle of simulation programs focuses on aspects beyond the equations,
+such as discretization and boundary conditions.
+We propose programmatic regression as a new form of interpretable machine learning. Combining
+program synthesis and symbolic regression, programmatic regression is the search for complete
+executable programs that match data. Such a program can represent objects and boundaries, choose
+a numerical scheme and call existing scientific libraries. Resulting programs are interpretable in the
+same way current scientific software is: an expert can read them, execute them, and change them.
+Programmatic regression is made possible due to the strong coding capabilities of modern large
+language models (LLMs) and agents. FunSearch (Romera-Paredes et al., 2024) and AlphaEvolve
+(Novikov et al., 2025) demonstrated that an LLM inside a search loop can improve programs against
+an automated score, an approach that has been extended to engineering and machine-learning
+tasks (Lange et al., 2026; Liu et al., 2024a). Additionally, coding agents can write solvers for
+equations they are given (Li et al., 2026; Park et al., 2026), analyze scientific data (Holt et al., 2024;
+Li et al., 2024), and choose experiments to identify hidden dynamics (Duan et al., 2025; Wiemann
+et al., 2026). LLM-SR and HDTwinGen use language models to propose equations or hybrid models
+as code fitted to data (Holt et al., 2024; Shojaee et al., 2025a); programmatic regression extends this
+search to complete simulation programs. Here, a fixed set of observations guides both the physics
+and its implementation (Section 2).
+We present AutoSim, an agentic system that automates the iterative development loop for numerical
+simulation programs (Fig. 1a). Coding agents inspect data, propose a change to a program, execute it,
+and study where simulation and measurement diverge. An external evaluator executes each program
+and computes its scores on validation data during search and on test data after search. Every program
+version and an analysis of it is kept in a branching record, so the search can return to an earlier idea
+and a human expert can follow the trajectory of how programs were reached. Unlike AlphaEvolve and
+2
+
+===== PAGE 3/59 =====
+Programmatic Discovery of Physical Dynamics
+ShinkaEvolve (Lange et al., 2026; Novikov et al., 2025), which keep and revise programs according
+to their scores, AutoSim agents inspect data and simulations, record analyses and choose which
+program to revise.
+We apply AutoSim to 20 physical systems to ask three questions of increasing difficulty (Fig. 1d).
+RQ1: Can AutoSim rebuild simulations that scientists have already written? For these established
+simulations, the agents receive the dataset descriptions and, where available, solver source, as a
+scientist reproducing a published simulation would. On all twelve such simulations (Hu et al., 2026;
+Ohana et al., 2024), AutoSim reaches a lower terminal error than the four deep learning methods
+studied and the lowest of all studied machine learning methods on seven datasets. An expert analysis
+of three programs generated by AutoSim finds familiar physics and numerical methods in new
+implementations matched to the data.
+RQ2: Can AutoSim adapt when the governing equations are new? For use in scientific discovery,
+AutoSim must be able to generate code beyond existing literature. We construct three simulations
+for this study with their equations withheld, representing familiar but altered physical processes.
+AutoSim achieves the lowest long-range error on one of these systems and the second lowest for the
+other two.
+RQ3: Finally, can AutoSim work from observational data, where only part of the system is measured?
+On three sets of fluid-dynamics recordings (Hu et al., 2026), one of a smoke plume (Eckert et al.,
+2019), and microscope video of self-propelled oil droplets (Liu et al., 2024c), AutoSim achieves
+results competitive with deep learning methods. Furthermore, programs generated by AutoSim add
+fitted corrections that standard simulations lack, for example, slowing the flow next to the cylinder to
+match the measurements (Fig. 5). Effects that appear in the measurements but are missing from a
+standard model can thus become part of the program.
+Because AutoSim outputs executable source code whose equations and numerical choices can be
+inspected, we also conducted formative interviews with 13 domain scientists across nine sessions
+(Section 4.4) to identify what evidence researchers require to assess, revise, or reject a generated
+simulator. These findings guided the design of an interactive viewer for comparing candidate versions,
+tracing code changes, and mapping model equations to source code. Together, these results show
+that simulation programs can be learned from data as software that scientists can read, execute, and
+edit, enabling automated hypothesis testing against physical observations.
+2. Background
+Programmatic regression sits at the intersection of two lines of research: learning models of physical
+dynamics from data, and searching over executable computer programs. Existing scientific machine
+learning methods typically either search for closed-form equations or fit parameters inside a fixed
+neural architecture. Program search and coding agents can construct complete software, though most
+systems assume a known specification or optimize a single scalar score. This section reviews both
+areas to situate AutoSim.
+2.1. Learning physical dynamics and automatic discovery
+Equation discovery and symbolic regression.
+Early discovery systems such as BACON (Langley
+et al., 1987) derived empirical laws directly from measurement tables. Symbolic regression extended
+this goal by evolving mathematical expressions to fit data, recovering Hamiltonians, Lagrangians,
+and conservation laws from mechanical trajectories (Schmidt and Lipson, 2009); PySR (Cranmer,
+3
+
+===== PAGE 4/59 =====
+Programmatic Discovery of Physical Dynamics
+2023) implements this approach as a multi-population evolutionary search, and SymTorch (Tan et al.,
+2026) distills learned neural updates into symbolic form. Other equation discovery methods use
+neural-guided recursive simplification in AI Feynman (Udrescu and Tegmark, 2020) or probabilistic
+grammars over expression trees (Brence et al., 2021). Sparse regression methods select active terms
+from a candidate library in SINDy (Brunton et al., 2016) for ordinary differential equations and PDE-
+FIND (Rudy et al., 2017) for partial differential equations, while inductive process modeling (Bridewell
+et al., 2008) assembles dynamical models from a library of process equations fitted to time series.
+Language models have recently been used to propose equations or hybrid models as short code
+fragments in LLM-SR (Shojaee et al., 2025a), evaluated on transformed and synthetic problems in
+LLM-SRBench (Shojaee et al., 2025b), and in HDTwinGen (Holt et al., 2024). Agent-based extensions
+couple LLM-proposed physical hypotheses with differentiable simulators for parameter fitting (Ma
+et al., 2024a), or call physics tools to infer symmetries that constrain symbolic search (Yang et al.,
+2026). Across these methods, the learned object is an expression or set of equations, while the state
+representation, boundary treatment, and numerical integration scheme remain fixed by the user or
+an external solver. Programmatic regression searches those implementation choices together with the
+governing dynamics, scoring the complete simulation program by its autoregressive rollout.
+Learned surrogates and hybrid solvers.
+Data-driven surrogate models learn mappings between
+physical states directly from trajectory data. Prominent architectures include neural operators such as
+the Fourier neural operator (Li et al., 2021), convolutional networks such as the U-Net (Ronneberger
+et al., 2015), and graph networks for particles (Sanchez-Gonzalez et al., 2020) and meshes (Pfaff et al.,
+2021). Recent work scales these predictors to multi-PDE foundation models such as Poseidon (Herde
+et al., 2024) and targets long-horizon stability through iterative refinement in PDE-Refiner (Lippe
+et al., 2023). Hybrid methods embed learned components inside numerical solvers, as in machine-
+learned fluid solvers (Kochkov et al., 2021), NeuralGCM for weather and climate (Kochkov et al.,
+2024), and universal differential equations (Rackauckas et al., 2020); DISCO (Morel et al., 2025)
+infers an evolution operator from data and advances it numerically. These approaches fit continuous
+parameters within a fixed neural or hybrid architecture, yielding strong predictive accuracy while
+leaving the learned dynamics opaque or bound to a predetermined numerical scaffold.
+Coding agents and AI scientists.
+Tool-using coding agents such as SWE-agent (Yang et al., 2024)
+iterate over reasoning, code execution, and observation following the ReAct pattern (Yao et al., 2023).
+In scientific computing, coding agents generate numerical solvers from given governing equations
+in CodePDE (Li et al., 2026) and AutoNumerics (Du et al., 2026), or build physics simulations
+from natural-language descriptions with simulator feedback in MCPSim (Park et al., 2026) and
+JutulGPT (Lie et al., 2026). Interactive discovery benchmarks such as SciGym (Duan et al., 2025),
+NewtonBench (Zheng et al., 2026), and DiscoverPhysics (Wiemann et al., 2026) evaluate whether
+agents can choose experiments to identify hidden laws. At a broader scope, end-to-end systems such
+as The AI Scientist (Lu et al., 2026) automate research from ideation through manuscript writing,
+and Co-Scientist (Gottweis et al., 2026) generates and ranks scientific hypotheses for human testing.
+AutoSim uses coding agents in a focused setting: given a fixed set of observed trajectories, the search
+constructs an executable simulation program whose quality is assessed on designated evaluation
+windows (Section 3.3; Appendix C.1).
+2.2. Program search and open-ended exploration
+Program synthesis and genetic programming.
+Learning executable code from examples has long
+been studied in program synthesis and evolutionary computation. Neural program synthesis methods
+4
+
+===== PAGE 5/59 =====
+Programmatic Discovery of Physical Dynamics
+such as DeepCoder (Balog et al., 2017) and RobustFill (Devlin et al., 2017) induce short programs
+in domain-specific languages from input–output pairs. Genetic programming (Koza, 1994) evolves
+populations of computer programs through mutation, recombination, and fitness-based selection,
+and genetic improvement (Petke et al., 2018) applies similar search operators to modify existing
+software. Classical genetic programming relies on syntactic mutation operators that struggle to make
+coordinated structural changes in general-purpose programming languages.
+Language models in evolutionary program search.
+Large language models trained on code
+address this limitation by acting as semantic variation operators, as demonstrated in Evolution
+through Large Models (Lehman et al., 2023) and subsequent LLM-driven genetic programming
+systems (Hemberg et al., 2024). FunSearch (Romera-Paredes et al., 2024) pairs a pretrained language
+model with an automated evaluator to discover new cap-set constructions and bin-packing heuristics.
+AlphaEvolve (Novikov et al., 2025) extends this paradigm to a pipeline of models guided by automated
+evaluators, finding faster algorithms for complex matrix multiplication, and ShinkaEvolve (Lange et al.,
+2026) improves the sample efficiency of this evolutionary loop. Related systems evolve optimization
+heuristics in EoH (Liu et al., 2024a), neural architectures in EvoPrompting (Chen et al., 2023), and
+reward functions in Eureka (Ma et al., 2024b). Tree search over code has similarly been applied
+to machine-learning engineering in AIDE (Jiang et al., 2025) and to writing empirical scientific
+software (Aygün et al., 2026). In these systems, scalar scores rank candidates and determine which
+programs survive and reproduce. When rollout error against data serves as that objective, evolutionary
+program search can perform programmatic regression directly; we evaluate ShinkaEvolve in this role
+as a baseline (Section 3).
+Open-ended exploration for deceptive search.
+Optimizing a single objective can be deceptive:
+intermediate stepping stones needed to reach a strong solution often score poorly, causing greedy or
+fitness-ranked selection to discard them (Lehman and Stanley, 2011). Quality-diversity algorithms
+such as MAP-Elites (Cully et al., 2015; Mouret and Clune, 2015) address deception by preserving high-
+performing solutions across behavioral niches, while minimal-criterion open-ended evolution (Soros
+and Stanley, 2014) admits any candidate that satisfies a basic viability requirement and keeps all valid
+lineages available for further variation. Constructing a simulation program from data is prone to such
+deception, because introducing a new state representation, boundary condition, or numerical scheme
+can initially worsen prediction error before subsequent refinements make it effective. AutoSim
+therefore pairs a minimal-criterion archive of valid programs with agent-guided parent selection,
+allowing coding agents to inspect code, error diagnostics, and prior analyses when deciding which
+program to revise next (Section 3.1).
+3. Method
+AutoSim implements programmatic regression by searching for executable numerical models whose
+simulated dynamics agree with observed trajectories (Fig. 1a). At each iteration, coding agents select
+an existing program, modify its source, and analyze the resulting simulation. Program modifications
+can change both the proposed physical mechanism and its numerical implementation, including the
+equations, state representation, boundary treatment, and numerical solver; the only constraint is
+defining an executable rollout function for evaluation on designated scoring windows. Some scoring
+windows share trajectories or frames with search data (Section 3.3; Appendix C.1). The mathematical
+model and the procedure used to simulate it therefore develop together, and the search remains
+open-ended as code can continue to complexify to improve data agreement.
+5
+
+===== PAGE 6/59 =====
+Programmatic Discovery of Physical Dynamics
+a
+AutoSim
+Knowledge base
+Acoustic maze
+programs
+   Search analysis
+Selection agent
+Analyze
+Knowledge base
+Choose program
+version 8
+Modiﬁcation agent
+Evaluation agent
+Updates
+version 9
+and
+search
+analysis
+correlation
+RMSE
+spectral
+error
+Evaluation
+From version 8, make version 9
+Ground truth
+Error
+8
+9
+wall
+open
+x → y ↑
+Acoustic maze
+8
+9
+b
+Search trees
+Normalized RMSE
+0
+1
+c
+Boundary rewrite
+Ghost-cell rules change at two outer faces.
+Version 8
+Version 9
+upper x
+lower y
+wall
+open
+x → y ↑
+Upper x face: wall → open
+- ghost[nx+3,j+2,2] = -state[nx,j,2]
++ ghost[nx+3,j+2,2] = state[nx,j,2]
+Lower y face: open → wall
+- ghost[gx,2,field] = ghost[gx,3,field]
++ ghost[gx,2,3] = -ghost[gx,3,3]
+d
+Evaluation
+7
+8
+Ground truth
+Version 8
+Version 9
+Pressure
+Absolute error
+lower y face
+Validation RMSE
+Version 8
+0.004972
+Version 9
+0.0002536
+19.6-fold lower
+−0.6
+0
+0.6
+0.0001
+0.01
+1
+Figure 2 | A boundary revision in the Acoustic maze search. a, One selection, modification and
+evaluation cycle. b, Four search trees; the framed tree is the search examined in c and d. c, Version
+9 revised the outer boundary and ghost-cell rules. d, Ground truth, parent (v8) and child (v9)
+pressure fields, colored relative to the symmetric display limit, at the final frame of the same 32-frame
+validation rollout, initial condition 0, with absolute errors on a shared logarithmic scale. Validation
+RMSE fell from 0.004972 to 0.0002536 between these versions. This comparison measures the
+combined revision.
+The agents have access to tools for inspecting the data and comparing predictions with observations,
+and to a knowledge base that retains programs, measurements, and analyses from earlier iterations.
+This record allows a search to branch from an earlier model and revisit an idea in light of subsequent
+evidence. Measurements are computed outside the candidate program, so a proposed model is
+assessed through its executed behavior. The resulting program tree makes the sequence of revisions
+available for inspection alongside the final model (Fig. 2a,b). The search procedure is described in
+Section 3.1, the knowledge base and its tools in Section 3.2, and both in more detail in Appendix A.
+3.1. Search procedure
+Each search builds a tree of candidate programs for a target dataset. The agent writes the first
+candidate from the available observations, dataset description, and reference material; the tree
+initially contains no valid simulation programs. Subsequent iterations use separate agent calls to
+select a parent, modify its code and analyze the outcome. The selection call reviews the program
+tree and accumulated analyses, updates a summary of the work so far, and chooses a candidate
+program to develop. Earlier candidates remain available as starting points for modification, allowing
+the search to revisit a model or pursue an alternative numerical formulation. The modification call
+inspects that candidate and proposes a new program, which AutoSim executes and measures. If the
+program is executable, it enters the program tree. Non-executable programs and their diagnostics
+are also described in the knowledge base. Measurements of data comparison are then used in the
+final agentic call per iteration, which interprets the measurements and records an analysis for later
+6
+
+===== PAGE 7/59 =====
+Programmatic Discovery of Physical Dynamics
+iterations. Fig. 2 illustrates this cycle. Appendix A.1 relates this design to open-ended search and
+gives the search configuration. Appendix B compares this configuration with reduced variants and
+alternative coding agents and languages.
+3.2. Knowledge base and scientific context
+The knowledge base of AutoSim is a structured memory of the search, as well as a storage structure
+for information about the dataset, updated throughout the search process. The knowledge base
+stores programs, their parent relationships, numerical measurements and agent-written analyses
+in an SQLite database. Measurements, such as RMSE and correlation, and analysis text of the
+program and its evaluation are recorded in separate fields of the knowledge base, so an agent’s
+explanation can be checked against the output of the evaluator. The knowledge base also retains
+dataset summaries and fitting procedures associated with generated programs. Throughout the
+search, earlier program versions, their evaluation metrics, and analyses about their contribution to
+the search remain inspectable for agents. The knowledge base is designed both for the agentic steps
+of AutoSim and for human experts to analyze post hoc in order to gain insight from differences
+between program versions and their evaluations. Agents read the knowledge base and compare
+simulations with observations through a suite of command-line tools (Appendix A.2).
+For the established simulations and the observational recordings, agents receive the information
+that a scientist modeling a published dataset would have. The knowledge base is initialized with a
+description of each dataset and, where one is available, the source code of a generating or related
+solver, and agents have web access. No solver is available for Droplets; its knowledge base holds
+the dataset description, which describes the recording and states no mechanism for the droplet
+motion. These benchmarks and their solvers are public and are likely part of the training data of
+current language models, so withholding this information would not remove prior knowledge of them
+(Appendix C.1). The three constructed systems (evaluated in Section 4.2; equations in Appendix E)
+serve as the control for prior knowledge: their equations and generators were written for this study
+and were not supplied to the agents. For the observational recordings, no program generated the
+measurements, so the effects that a simulation of the experiment omits must be learned from the
+recordings.
+3.3. Program and AutoSim evaluation
+Programs generated during search are evaluated by their comparison to data using an evaluation com-
+ponent of AutoSim. A candidate program defines a function 𝑟which receives an initial observation
+window, associated metadata 𝑚, a time interval Δ𝑡and a requested rollout length 𝑇:
+𝑟(𝑥0:𝑘−1, 𝑚, Δ𝑡, 𝑇) −→ˆ𝑥𝑘:𝑘+𝑇−1.
+(1)
+The window holds 𝑘frames, six or four depending on the dataset and 32 on Droplets (Appendix C.1).
+The metadata include permitted scalar parameters; static spatial fields can also be supplied when
+enabled for the dataset and the search. This rollout function is the only requirement for the programs
+generated by AutoSim: 𝑟must be properly defined and executable. Other than 𝑟, the candidate
+program can determine the time integration, may call available scientific libraries, and can define
+any other functions or program structures. In the reported experiments, generated programs are
+written in Julia (Appendix B.3 compares Python). After initialization, a simulation program advances
+using its own predicted state, without access to the future observations against which it is scored.
+An optional fit(train) procedure allows the program to estimate parameters from the training
+examples supplied by the evaluator. The system assigns data to training, validation and test roles and
+withholds the scoring targets from the simulation process.
+7
+
+===== PAGE 8/59 =====
+Programmatic Discovery of Physical Dynamics
+The evaluator executes the candidate in an independent process, supplies its inputs and compares
+the returned fields with reference trajectories. This separation addresses reward hacking: studies of
+language-model agents have documented attempts to improve measured performance by modifying
+tests or reward mechanisms (Denison et al., 2024; Gabor et al., 2025). The simulation process
+operates with a read-only file system, without network access and under time limits. Scores and
+diagnostics are computed outside the candidate program and returned to the search, and the reported
+test scores were computed after search with a pinned evaluator revision. The search agent could
+inspect validation windows. The sandbox also left files from other runs readable, so strict cross-run
+test isolation was not guaranteed.
+Baselines and controls.
+We compare AutoSim against multiple approaches for learning dynamics
+from observations. A U-Net (Ronneberger et al., 2015), a ConvNeXt U-Net (Liu et al., 2022) (ab-
+breviated as CNext U-Net in figures), and a Fourier Neural Operator (FNO) (Li et al., 2021) learn
+field-to-field prediction maps. DISCO (Morel et al., 2025) infers the parameters of a dynamical model
+and advances that model numerically. PySR (Cranmer, 2023) searches directly for symbolic update
+expressions, while SymTorch (Tan et al., 2026) distills a learned neural update into expressions.
+ShinkaEvolve (Lange et al., 2026) provides a second search over executable programs, using language-
+model proposals and error-based selection; although developed as a general program search method,
+it is used here for programmatic regression with rollout RMSE as its objective. For AutoSim, the
+reported program is chosen based on validation RMSE after a dynamics check and a source-code
+check (Appendix A.1). All methods predict successive states without receiving future observations and
+are scored with the same rollout evaluation procedure. Persistence, which repeats the last observed
+frame, measures how much agreement can be achieved without modeling change.
+Methods are compared using vRMSE and correlation duration (Table 3 through Table 5). vRMSE
+expresses the prediction error at step 𝑡relative to the spatial variation of each reference field, allowing
+fields with different physical units to contribute comparably:
+vRMSE(𝑡) = 1
+𝑁𝐹
+𝑁
+∑︁
+𝑛=1
+𝐹
+∑︁
+𝑓=1
+√︄
+⟨(ˆ𝑥𝑛, 𝑓,𝑡−𝑥𝑛, 𝑓,𝑡)2⟩
+Var(𝑥𝑛, 𝑓,𝑡) + 𝜖
+,
+(2)
+where ⟨·⟩and Var are taken over spatial cells, the sums range over the 𝑁test windows and 𝐹fields,
+and 𝜖= 10−7. Correlation duration is the fraction of the requested rollout for which spatial Pearson
+correlation remains at or above 0.8 from the first predicted step. An interrupted or incomplete
+prediction has a duration of zero. Training budgets, input representations and model-selection
+procedures differ between methods; Appendix C.2 specifies these configurations. The AutoSim
+software is available at https://github.com/SakanaAI/AutoSim.
+Datasets and data access.
+We evaluate AutoSim on 20 datasets in three groups: twelve established
+simulations (nine from The Well (Ohana et al., 2024) and three from RealPDEBench (Hu et al., 2026)),
+three constructed systems with unfamiliar governing equations (Appendix E), and five observational
+datasets (three RealPDEBench recordings (Hu et al., 2026), ScalarFlow (Eckert et al., 2019), and
+microscope video of active oil droplets, Droplets (Liu et al., 2024b,c)). Data access follows each
+method’s training and search procedure. Neural and symbolic baselines are trained on their configured
+training datasets, and the neural baselines use validation samples for checkpoints and early stopping.
+AutoSim can use training samples for the optional fit procedure and evaluates candidates using
+validation samples. Comparison scores use designated test windows evaluated after search. For The
+Well and the constructed systems, training, validation and final scoring windows came from the source
+validation partition. Some shared trajectories and frames. On the three simulated RealPDEBench
+8
+
+===== PAGE 9/59 =====
+Programmatic Discovery of Physical Dynamics
+flow datasets, the search also received pressure, and on two it received obstacle masks, while the
+baselines trained on velocity. On Droplets, the training, validation and test windows come from
+disjoint movies. Appendix C.1 specifies the sampling, trajectory separation and contextual fields for
+each dataset family. Appendix A.7 describes how the repetitions of each method are aggregated and
+which analyses use statistical tests.
+4. Results
+We compare AutoSim with the baselines of Section 3 by autoregressive rollout across the twelve
+established simulations (Section 4.1), the three constructed systems (Section 4.2), and the five
+observational datasets (Section 4.3); Section 4.4 reports interviews with domain scientists. The full
+quantitative comparison across all 20 datasets and eight methods is given in Table 3 through Table 5
+(Appendix F).
+4.1. Reconstructing established simulations
+We first examine whether AutoSim can reconstruct processes for which established numerical models
+are available. The evaluation comprises nine simulation datasets from The Well (Ohana et al., 2024)
+and three simulation datasets from RealPDEBench (Hu et al., 2026), spanning wave propagation,
+reaction–diffusion, and fluid motion. These systems require a model to describe interactions across
+space as well as changes through time.
+For example, in Acoustic maze, acoustic waves propagate and reflect within the boundaries of a
+simulated maze. Given that AutoSim models physical processes through executable programs, the
+representation of objects and boundary conditions is simpler than in many machine learning pipelines.
+This is illustrated in Fig. 3, where the generated program preserves the confinement of acoustic waves
+inside the maze, while several competing predictions spread into the walls or lose the wave pattern.
+The inclusion of such limitations in numerical or machine learning models is currently a manual
+process, which is difficult for real-world tasks. AutoSim can perform this step automatically.
+A domain expert manually audited three established-simulation solvers from separate GPT-5.6-
+sol searches (Appendix D). The audit identifies physical terms and numerical schemes in those
+programs. The benchmark tables report the main Fugu-ultra (Tang et al., 2026) searches. The
+Acoustic discontinuous program computes exchanges between neighboring cells using the local
+material properties and distinguishes reflecting from open boundaries. The Multi-quadrant Euler
+program evolves conserved fluid quantities using numerical fluxes designed to handle discontinuities.
+The Shear flow program couples an incompressible-flow solver to the transport and diffusion of a
+passive tracer. In each case, the source exposes both the physical model and the numerical choices
+needed to execute it. These examples show how programmatic regression can produce simulations
+whose construction can be examined using the same concepts as manually developed scientific
+software.
+We further validate the physical realism of programs generated with AutoSim via long-horizon
+autoregressive rollout in Fig. 1c and Fig. 4, measuring both error and correlation. AutoSim achieves
+the lowest reported median terminal-horizon vRMSE among the compared learned methods on seven
+of the twelve established simulation datasets (Table 3 and Table 4). On all twelve, its median terminal
+vRMSE is lower than that of each of the four neural methods. On the Acoustic discontinuous dataset,
+shown in Fig. 1b,c, for which the knowledge base contains the generator released with the dataset,
+AutoSim reconstructs the simulation with vRMSE below 3 × 10−6 over the full horizon. On Acoustic
+maze (Fig. 4) and Multi-quadrant Euler (Fig. 1c), AutoSim maintains a strong correlation with
+9
+
+===== PAGE 10/59 =====
+Programmatic Discovery of Physical Dynamics
+†
+†
+-0.35
+0
+0.35
+0
+0.1
+0
+1
+Ground truth
+AutoSim
+ShinkaEvolve
+SymTorch
+PySR
+DISCO
+CNext U-Net
+U-Net
+FNO
+t+16
+t+32
+t+196
+pressure
+unphysical error
+total error
+Acoustic maze
+Figure 3 | Long-horizon rollouts on the Acoustic maze dataset. Data and error from autoregressive
+rollout; † marks rollouts terminated due to divergence or errors. In Acoustic maze, acoustic waves
+propagate through and are bound in a maze; waves that fall outside of the maze are unphysical and
+are highlighted in red. Representing the maze is an example of the logic often encoded by hand in
+simulations; automatic methods must learn to represent the maze in addition to the acoustics physics.
+the reference over the displayed horizon, while the other methods lose agreement much earlier.
+On Gray-Scott, both AutoSim and ShinkaEvolve sustain the evolving reaction–diffusion patterns.
+Interpretable forms of regression, either programmatic or symbolic, achieve the lowest error on
+long-horizon prediction across the studied methods for these 12 datasets. Interpretability does not
+need to come at the cost of predictive performance.
+AutoSim can therefore reconstruct established simulations across a variety of domains, resulting
+in code that is directly inspectable by experts. Because these twelve datasets were generated by
+code, the agents received the information a scientist reproducing a published simulation would have
+(Section 3.2, Appendix C.1). Simulation reconstruction remains non-trivial: the supplied information
+is usually incomplete and the generated simulations use Julia, a language that none of the source
+generators use.
+4.2. Discovering non-canonical physical dynamics
+Reconstructing a familiar process leaves open whether AutoSim can discover physical relationships
+that are present only in the data, outside the information available through context or language-model
+training. Inspired by DiscoverPhysics (Wiemann et al., 2026), we examine this question using three
+systems constructed for this study, with their generating equations and source programs withheld
+from AutoSim. Each changes a familiar physical operation. In Fractional dispersion, the damping
+and propagation of spatial patterns depend on their wavelength through a hidden fractional power. In
+Regularized transport, transport amplifies broad structures while suppressing small-scale fluctuations.
+In Non-Euclidean transport, transport follows a geometry that ordinary anisotropic diffusion cannot
+represent. The equations describing these non-canonical systems are given in Appendix E.
+Across the three non-canonical datasets, AutoSim has the lowest terminal error and longest corre-
+lation duration on Fractional dispersion. DISCO leads on these measures for Regularized transport
+and Non-Euclidean transport, with AutoSim ranking second and third by correlation duration,
+respectively, and second on both by terminal vRMSE (Table 5). The selected programs show how
+much of each hidden law the searches recovered (Appendix E.4). On Fractional dispersion, all four
+10
+
+===== PAGE 11/59 =====
+Programmatic Discovery of Physical Dynamics
+10⁻⁸
+10⁻³
+10²
+vRMSE
+Acoustic discontinuous
+25
+50
+75
+0.0
+0.8
+correlation
+10⁻²
+10⁰
+10²
+Acoustic inclusions
+25
+50
+75
+0.0
+0.8
+10⁻²
+10⁰
+10²
+Acoustic maze
+50
+100
+150
+0.0
+0.8
+10⁻¹
+10²
+Active matter
+20
+40
+60
+0.0
+0.8
+10⁻²
+10⁰
+10²
+vRMSE
+Multi-quadrant Euler
+25
+50
+75
+0.0
+0.8
+correlation
+10⁻⁶
+10⁻²
+10²
+Gray-Scott
+50
+100
+150
+0.0
+0.8
+10⁻²
+10⁰
+10²
+Rayleigh-Taylor
+30
+60
+90
+0.0
+0.8
+10⁻⁴
+10⁻¹
+10²
+Shear flow
+50
+100
+150
+0.0
+0.8
+10⁻¹
+10¹
+10³
+vRMSE
+Turbulent radiative layer
+25
+50
+75
+0.0
+0.8
+correlation
+10⁻⁴
+10⁻¹
+10²
+Cylinder flow
+80
+160
+240
+0.0
+0.8
+10⁻²
+10⁰
+10²
+Foil flow
+80
+160
+240
+0.0
+0.8
+10⁻³
+10⁰
+10³
+Fluid-structure interaction
+80
+160
+240
+0.0
+0.8
+10⁻³
+10⁰
+10³
+vRMSE
+Fractional dispersion
+25
+50
+75
+0.0
+0.8
+correlation
+10⁻³
+10⁰
+10³
+Regularized transport
+25
+50
+75
+0.0
+0.8
+10⁻³
+10⁰
+10³
+Non-Euclidean transport
+25
+50
+75
+0.0
+0.8
+10⁻¹
+10⁰
+10¹
+Droplets
+30
+60
+90
+0.0
+0.8
+10⁻²
+10⁰
+10²
+vRMSE
+Cylinder flow observations
+80
+160
+240
+rollout step
+0.0
+0.8
+correlation
+10⁻²
+10⁰
+10²
+Foil flow observations
+80
+160
+240
+rollout step
+0.0
+0.8
+10⁻²
+10¹
+Fluid-structure observations
+80
+160
+240
+rollout step
+0.0
+0.8
+10⁻²
+10⁰
+10²
+ScalarFlow
+40
+80
+120
+rollout step
+0.0
+0.8
+AutoSim
+ShinkaEvolve
+SymTorch
+DISCO
+FNO
+CNext U-Net
+Figure 4 | Autoregressive rollout error and correlation across all 20 datasets. Six methods are
+shown (PySR and U-Net omitted) across 12 established simulations (rows 1–3), 3 constructed systems
+and Droplets (row 4), and 4 other observational datasets (row 5). Each panel plots median vRMSE
+(IQR bars) above mean correlation (min–max bars) across test initial conditions for one run per
+method (all runs pooled on Multi-quadrant Euler, Rayleigh-Taylor, and Droplets). Axes vary by panel,
+curves exiting the top diverged, and arrows indicate better values. Fitting targets used full horizons
+here, against 32 steps in Table 3 through Table 5 (16 steps for both on Droplets).
+11
+
+===== PAGE 12/59 =====
+Programmatic Discovery of Physical Dynamics
+programs contain the growth and cubic terms of the generating equation, and one reproduces its
+wavelength dependence over the range of growing patterns with a fitted rational operator. On Regular-
+ized transport, two of four contain its amplifying and smoothing transport terms at reduced strength,
+and on Non-Euclidean transport no program represents the non-Euclidean transport geometry. This
+demonstrates that coding agents will tend towards the distribution of existing information, either from
+LLM training or context given through web search and other tools. However, as seen in Fractional
+dispersion, data-driven search can push coding agents away from known information and towards
+alignment with data.
+4.3. Discovery from partial observation
+For utility in scientific discovery, programmatic regression should be able to create simulation programs
+from physical observations, where the measured fields may provide only a partial description of the
+underlying system. To examine this, we use RealPDEBench’s recordings of cylinder flow, flow around
+an airfoil, and fluid–structure interaction (Hu et al., 2026), smoke plume observations from ScalarFlow
+(Eckert et al., 2019), and microscope video of two species of self-propelled oil droplets, Droplets (Liu
+et al., 2024b,c), in which the fluid and chemical fields that drive the droplets are not recorded. These
+data extend the task beyond reproducing the output of existing numerical generators to the imperfect
+conditions of observational data.
+Replicating observational data through numerical simulations is made challenging by observational
+artifacts and partial observability. On the RealPDEBench recordings, the neural network method
+DISCO is the closest to measurements, albeit with the highest inference cost among compared methods
+(Appendix A.6). On Droplets, ShinkaEvolve has the lowest error up to 𝑡+16 and AutoSim at 𝑡+32
+and the terminal horizon, while DISCO is third at 𝑡+32 and fifth at the terminal horizon (Table 5). On
+two of the RealPDEBench observational datasets, however, no method has a lower error than simply
+repeating the last observed frame, as error rewards static predictions in fluid dynamics problems. A
+prediction that slowly comes to rest stays close to the average of a fluid’s flow and scores well on error,
+although it no longer describes anything that moves. We therefore also compare physical behavior of
+the solutions, using statistics on flow movement and vortex shedding to understand the realism of
+compared methods (Appendix F.2). On the RealPDEBench statistics, DISCO and AutoSim are not
+separable; both recreate physical phenomena similar to the original data, while DISCO agrees more
+closely with the data at the pixel level. Scientists use simulations to capture how a system behaves,
+and a single metric does not usually represent that well. Programmatic regression like AutoSim
+allows for flexible definitions of data agreement while still driving search towards it.
+An example of AutoSim’s search is shown in Fig. 5, showing a dataset of flow around a cylinder. The
+provided simulation of RealPDEBench for this dataset uses a standard computational fluid dynamics
+(CFD) solver with parameterized viscosity, similar to the program version 6 found by AutoSim.
+However, real data contain effects that are not always accounted for in simulations. The selected
+version 20 adds a term that the standard incompressible flow model lacks: a mobility correction
+in a thin shell around the cylinder, fitted to the observed flow near the body. On this dataset, the
+wakes predicted by AutoSim and DISCO are also closer to the observation than RealPDEBench’s
+own simulation of the same experiment (Fig. 20). This agreement leaves open how much of the
+improvement came from the fitted correction and what physical effect it represents. We next ask what
+evidence researchers would need to judge such a model.
+12
+
+===== PAGE 13/59 =====
+Programmatic Discovery of Physical Dynamics
+0.03
+0.04
+1
+5
+10
+15
+20
+Iteration
+validation RMSE
+1
+6
+7
+12
+20
+1 · 443 lines
+flow carries itself,
+no pressure
+6 · 843 lines
+standard CFD solver,
+physical viscosity
+7 · 1180 lines
+coarse CFD solver,
+fitted viscosity
+12 · 1306 lines
+higher-order advection
+in the open flow
+20 · 1537 lines
+refined flow at wall,
+selected version
+Ground Truth
+Figure 5 | AutoSim program search on the Cylinder flow observations dataset, where a fluid
+moves around a rigid cylinder. AutoSim identifies the correct PDE family by version 3, and uses a
+coarse version with viscosity parameters fit to the data in version 7. The search also finds program
+modifications like versions 6 and 12 which are abandoned by later versions. Version 20 adds a fitted
+mobility term in a thin shell around the cylinder.
+4.4. Formative interviews with scientists
+We conducted formative semi-structured interviews with 13 scientists across nine feedback sessions to
+understand what evidence researchers require to assess, steer, or reject a generated simulator. Across
+physical, environmental, and life-science domains, participants emphasized that convincing evidence
+depends on whether the goal is prediction or mechanistic explanation. An astrophysics researcher
+asked what a telescope would observe, requiring simulated states to be translated into observable
+spectra with uncertainties. A physical oceanographer called for geographic error maps and checks
+against independent observations instead of reusing fitting inputs, whereas sparse observations in a
+geospatial setting made baselines uncertain and motivated ablation tests to isolate individual changes.
+An insect navigation group prioritized behavioral trajectories under a new avoidance condition over
+visually plausible frames. In contrast, collaborators in an operational setting were willing to act on a
+useful forecast even when the underlying mechanism remained uncertain.
+Direct feedback on demonstrations of AutoSim exposed concrete interface friction alongside prospec-
+tive workflows. Researchers reported being excited after viewing three simulation examples and could
+read the code diff, but struggled to judge visual differences between candidate program versions
+and their respective rollouts (cf. the matched comparison on an archived run in Fig. 2d). Open
+questions centered on whether a run starts from data, a prompt, or both; which model families the
+search can explore; how independent observations are enforced; and whether small examples scale to
+larger problems. Among proposed uses, researchers highlighted screening parameter sweeps, testing
+missing mechanisms in existing solvers, and comparing candidate equations to design follow-up
+experiments, such as testing turn responses in insect navigation or starting from well-characterized
+wave-propagation data before modeling cell synchronization onset. Across nearly all sessions, re-
+searchers emphasized workflow portability, requesting exportable, runnable code they could audit or
+discuss with experimental collaborators. They also noted that scrutiny scales with stakes, shifting
+from loose guidance during exploration to full code and assumption checks before sharing or publish-
+ing. Finally, participants stressed a preference for local execution and portable evidence bundles to
+establish trust in both the simulation programs and the data used.
+13
+
+===== PAGE 14/59 =====
+Programmatic Discovery of Physical Dynamics
+Table 1 illustrates five cross-cutting themes with 12 representative codes and illustrative quotes
+attributed by domain. Preferences for exploration history diverged, ranging from revisiting failed or
+crashed runs for surprising physics, to leading with the selected result, which supports a results-first
+interface with on-demand history. Guided by this feedback, we iterated on an interactive viewer
+that compares more than two candidate versions on a single synchronized playback slider, diffs any
+pair of versions, presents extracted model terms as equations with LaTeX export, and traces each
+term directly to its lines of code. Because the interviews preceded this viewer, participants have
+not yet evaluated these interface changes, and the study does not establish usability or productivity
+gains. Appendix G documents the interview procedure, six code families, and COREQ reporting, and
+compares the viewer shown in the interviews with the updated interactive viewer (Fig. 22).
+Table 1 | Illustrative quotes for 12 codes across five themes from the formative expert interviews
+(𝑛= 13 experts across nine coded sessions). Each theme groups representative codes with a concise
+definition and quotes from scientists. Design implications, the 47-code structured codebook, and the
+resulting design changes appear in Appendix G.
+Theme
+Code
+Definition
+Illustrative quote
+Separate
+mechanism
+from fit
+Mechanistic
+plausibility
+Does the equation
+make scientific sense?
+“It would be great if we can have a metric for the
+equation itself.”
+– Systems biology researcher
+Model
+explanation
+Link the code to
+familiar equations.
+“I can understand that equation, maybe not the
+code.”
+– Statistical physics researcher
+Explain
+scientific
+changes
+Change
+attribution
+Find the change in the
+code.
+“You click on that bullet point and then it opens up the
+code diff.”
+– Geospatial AI researcher
+Code
+readability
+Gauge how much code
+a reviewer can read.
+“Hundreds of lines of code are not very digestible for
+most people, right?”
+– Geospatial AI researcher
+Support
+independent
+reconstruction
+Held-out
+tests
+Test on data excluded
+from fitting and
+selection.
+“You need independent data. You can’t validate it
+based on the same input data that you use.”
+– Physical oceanography researcher
+Researcher
+verification
+Check a result
+independently.
+“Whenever there is a part of the paper that depends on
+it, I check the code.”
+– Operations researcher
+Reference
+data
+Choose observations
+for comparison.
+“How does this compare to what we’re able to get out
+of observations?”
+– Astrophysics researcher
+Make steering
+and history
+optional
+Run
+guidance
+Set when a run should
+pause for input.
+“Try this combination of parameters ... until you’ve
+got an answer that is either exactly what we’re looking
+for or falls within these bounds, at which point check
+back in.”
+– Astrophysics researcher
+Failed runs
+Revisit unsuccessful
+versions.
+“I would want a way to go back, sort of at leisure, and
+look at the failures.”
+– Astrophysics researcher
+Level of
+abstraction
+Choose the model’s
+level of detail.
+“Sometimes, we are not really sure what level of
+abstraction is best.”
+– Insect navigation researcher
+Automate
+sweeps, retain
+scientific
+judgment
+Division of
+labor
+Decide who sets the
+question.
+“The judgment part of it is the missing part for me.”
+– Operations researcher
+Use case
+Map a simulation to an
+observable.
+“If I pointed a telescope at the thing that you’ve
+simulated, what would I see?”
+– Astrophysics researcher
+14
+
+===== PAGE 15/59 =====
+Programmatic Discovery of Physical Dynamics
+5. Discussion
+Programmatic regression changes how data-driven models of physical dynamics are built: coding
+agents search directly for executable simulation programs that agree with observations. Both our
+benchmark results and our interviews with scientists validate this approach as a practical opportunity
+for computational science. Across 20 physical systems, AutoSim achieves long-horizon accuracy com-
+petitive with physics-based deep learning while producing readable numerical solvers (Appendix D).
+In formative interviews across domains (Section 4.4, Table 1), scientists saw clear uses for automated
+model search and specified the evidence needed to trust generated code.
+The primary impact of programmatic regression lies in how scientists build and revise numerical
+models. Developing a simulator manually requires repeated cycles of formulating equations, choosing
+numerical schemes and boundary rules, debugging solver code, and diagnosing errors against data.
+With AutoSim, scientists can point coding agents at observational measurements (with domain
+context, hypotheses, or an existing solver), let automated search write and evaluate candidate
+implementations, and inspect the resulting code and rollouts. Routine implementation and sweeps
+shift to agents, while problem framing, model scope, and physical judgment stay with the researcher
+(Table 1). Retaining every candidate, metric, and analysis in a structured knowledge base turns
+development into an auditable record, leading with the selected solver while keeping diffs and failed
+branches inspectable on demand (Kery and Myers, 2018). Because AutoSim is modular across
+coding agents (Appendix B.2), advances in code generation carry over directly to model discovery.
+Programmatic regression also has direct implications for explainability in physics-based deep learning.
+Much work seeks to explain trained neural surrogates post hoc or distill them into symbolic expressions
+(Cranmer et al., 2020; Krenn et al., 2022; Tan et al., 2026). As argued in high-stakes machine learning
+more broadly (Rudin, 2019), explaining a black-box predictor after training is less direct than learning
+an inherently interpretable model from the start. Generating numerical simulation programs offers
+that alternative for physical systems: the learned model is already expressed as explicit equations,
+boundary conditions, discretizations, and time integrators in standard source code (Appendix D)
+that scientists can inspect, edit, and run inside existing workflows. Acceptable evidence depends
+on whether a model serves prediction or mechanistic explanation (Shmueli, 2010); executable code
+supports both, from empirical corrections fitted to partial data (such as the near-cylinder shell in
+Fig. 5) to full physical verification.
+Several boundaries of this study point to concrete next steps. First, our strongest benchmark gains
+come from established simulations where descriptions and reference code were available; on withheld
+non-canonical equations, searches leaned toward familiar formulations. This reflects known limits of
+current language models in proposing unfamiliar explanatory premises (Zahavy, 2026) and motivates
+search strategies that preserve diverse or novel hypotheses (Lehman and Stanley, 2011). Second, our
+observational evaluation covers five datasets with differing data access and compute budgets; real
+deployments require stricter data independence (Kapoor and Narayanan, 2023) than our shared-
+trajectory windows and cross-run sandbox visibility (Section 3.3, Appendix C), alongside comparisons
+with newer diffusion and wavelet neural operators (Hu et al., 2025; Yoo et al., 2026) and hybrid
+programs pairing explicit solvers with learned closures (Reichstein et al., 2019). Third, the interviews
+motivate follow-up studies comparing the original interface and the interactive viewer (Appendix G,
+Fig. 22), and testing whether a lab can gain insights using AutoSim on fresh observations.
+Our results show that learning physical dynamics from data does not require trading interpretability for
+predictive accuracy. By turning numerical modeling into an automated, inspectable search grounded
+in data, programmatic regression brings machine learning into the executable practices of science
+and expands how researchers test physical hypotheses.
+15
+
+===== PAGE 16/59 =====
+Programmatic Discovery of Physical Dynamics
+Acknowledgements
+We would like to thank many colleagues from Sakana and beyond: Artem Shmatko for his help with
+the SIMBIOCHEM workshop paper; Luca Grillotti and Sebastian Risi for feedback on the article and
+figures; Ryuichi Maruyama and the design team for their guidance on the communication and design
+aspects of AutoSim; Yujin Tang for his generosity in our use of Fugu; and Llion Jones and David
+Ha for their support and advice. We also thank all of the experts interviewed, some of whom extend
+thanks to the EPIC Assembly project, for their time and insights into the diverse ways that people do
+science.
+References
+Josh Abramson, Jonas Adler, Jack Dunger, Richard Evans, Tim Green, Alexander Pritzel, Olaf Ron-
+neberger, Lindsay Willmore, Andrew J. Ballard, Joshua Bambrick, Sebastian W. Bodenstein, David A.
+Evans, Chia-Chun Hung, Michael O’Neill, David Reiman, Kathryn Tunyasuvunakool, Zachary
+Wu, Akvil˙e Žemgulyt˙e, Eirini Arvaniti, Charles Beattie, Ottavia Bertolli, Alex Bridgland, Alexey
+Cherepanov, Miles Congreve, Alexander I. Cowen-Rivers, Andrew Cowie, Michael Figurnov, Fabian B.
+Fuchs, Hannah Gladman, Rishub Jain, Yousuf A. Khan, Caroline M. R. Low, Kuba Perlin, Anna
+Potapenko, Pascal Savy, Sukhdeep Singh, Adrian Stecula, Ashok Thillaisundaram, Catherine Tong,
+Sergei Yakneen, Ellen D. Zhong, Michal Zielinski, Augustin Žídek, Victor Bapst, Pushmeet Kohli, Max
+Jaderberg, Demis Hassabis, and John M. Jumper. Accurate structure prediction of biomolecular inter-
+actions with AlphaFold 3. Nature, 630(8016):493–500, 2024. doi: 10.1038/s41586-024-07487-w.
+Ferran Alet, Tom R Andersson, Ilan Price, Stratis Markou, Andrew El-Kadi, Dominic Masters, Amy
+Li, Samier Merchant, Natalie Williams, Gregory Thornton, et al. Operational tropical cyclone
+forecasting with AI. Nature, 657(8132):680–688, 2026. doi: 10.1038/s41586-026-10953-2.
+Eser Aygün, Anastasiya Belyaeva, Gheorghe Comanici, Marc Coram, Hao Cui, Jake Garrison, Renee
+Johnston, Anton Kast, Cory Y. McLean, Peter Norgaard, et al. An AI system to help scientists write
+expert-level empirical software. Nature, 654:909–916, 2026. doi: 10.1038/s41586-026-10658-6.
+Matej Balog, Alexander L. Gaunt, Marc Brockschmidt, Sebastian Nowozin, and Daniel Tarlow. Deep-
+Coder: Learning to write programs. In International Conference on Learning Representations, 2017.
+URL https://openreview.net/forum?id=ByldLrqlx.
+Jure Brence, Ljupčo Todorovski, and Sašo Džeroski. Probabilistic grammars for equation discovery.
+Knowledge-Based Systems, 224:107077, 2021. doi: 10.1016/j.knosys.2021.107077.
+Will Bridewell, Pat Langley, Ljupčo Todorovski, and Sašo Džeroski. Inductive process modeling.
+Machine Learning, 71(1):1–32, 2008. doi: 10.1007/s10994-007-5042-6.
+Steven L. Brunton, Joshua L. Proctor, and J. Nathan Kutz. Discovering governing equations from data
+by sparse identification of nonlinear dynamical systems. Proceedings of the National Academy of
+Sciences, 113(15):3932–3937, 2016. doi: 10.1073/pnas.1517384113.
+Angelica Chen, David Dohan, and David So. EvoPrompting: Language models for code-level neural
+architecture search. In Advances in Neural Information Processing Systems, volume 36, 2023. doi:
+10.52202/075280-0342. URL https://proceedings.neurips.cc/paper_files/paper/
+2023/hash/184c1e18d00d7752805324da48ad25be-Abstract-Conference.html.
+Miles Cranmer. Interpretable machine learning for science with PySR and SymbolicRegression.jl.
+arXiv preprint arXiv:2305.01582, 2023. doi: 10.48550/arXiv.2305.01582.
+16
+
+===== PAGE 17/59 =====
+Programmatic Discovery of Physical Dynamics
+Miles Cranmer, Alvaro Sanchez Gonzalez, Peter Battaglia, Rui Xu, Kyle Cranmer, David Spergel, and
+Shirley Ho. Discovering symbolic models from deep learning with inductive biases. Advances in
+neural information processing systems, 33:17429–17442, 2020.
+Antoine Cully, Jeff Clune, Danesh Tarapore, and Jean-Baptiste Mouret. Robots that can adapt like
+animals. Nature, 521(7553):503–507, 2015. doi: 10.1038/nature14422.
+Salvatore Cuomo, Vincenzo Schiano Di Cola, Fabio Giampaolo, Gianluigi Rozza, Maziar Raissi,
+and Francesco Piccialli. Scientific machine learning through physics–informed neural networks:
+Where we are and what’s next. Journal of Scientific Computing, 92(3):88, 2022. doi: 10.1007/
+s10915-022-01939-z.
+Carson Denison, Monte MacDiarmid, Fazl Barez, David Duvenaud, Shauna Kravec, Samuel Marks,
+Nicholas Schiefer, Ryan Soklaski, Alex Tamkin, Jared Kaplan, Buck Shlegeris, Samuel R. Bowman,
+Ethan Perez, and Evan Hubinger. Sycophancy to subterfuge: Investigating reward-tampering in
+large language models. arXiv preprint arXiv:2406.10162, 2024.
+Jacob Devlin, Jonathan Uesato, Surya Bhupatiraju, Rishabh Singh, Abdel-rahman Mohamed, and Push-
+meet Kohli. RobustFill: Neural program learning under noisy I/O. In Proceedings of the 34th Interna-
+tional Conference on Machine Learning, volume 70 of Proceedings of Machine Learning Research, pages
+990–998. PMLR, 2017. URL https://proceedings.mlr.press/v70/devlin17a.html.
+Jianda Du, Youran Sun, and Haizhao Yang. AutoNumerics: An autonomous, PDE-agnostic multi-agent
+pipeline for scientific computing. arXiv preprint arXiv:2602.17607, 2026.
+Haonan Duan, Stephen Lu, Caitlin F. Harrigan, Nishkrit Desai, Jiarui Lu, Michał Koziarski, Leonardo
+Cotta, and Chris J. Maddison.
+Measuring scientific capabilities of language models with a
+systems biology dry lab. In Advances in Neural Information Processing Systems, volume 38, 2025.
+doi:
+10.52202/085713-3733.
+URL https://proceedings.neurips.cc/paper_files/
+paper/2025/hash/a23760ba51036d530a2656c3835f826c-Abstract-Datasets_and_
+Benchmarks_Track.html.
+Todd F. Dupont and Yingjie Liu. Back and forth error compensation and correction methods for
+removing errors induced by uneven gradients of the level set function. Journal of Computational
+Physics, 190(1):311–324, 2003. ISSN 0021-9991. doi: 10.1016/S0021-9991(03)00276-6. URL
+https://www.sciencedirect.com/science/article/pii/S0021999103002766.
+Marie-Lena Eckert, Kiwon Um, and Nils Thuerey. ScalarFlow. ACM Transactions on Graphics, 38(6):
+1–16, 2019. doi: 10.1145/3355089.3356545.
+Jonathan Gabor, Jayson Lynch, and Jonathan Rosenfeld. EvilGenie: A reward hacking benchmark.
+arXiv preprint arXiv:2511.21654, 2025.
+Juraj Gottweis, Wei-Hung Weng, Alexander Daryin, Tao Tu, Petar Sirkovic, et al. Accelerating scientific
+discovery with Co-Scientist. Nature, 655:487–496, 2026. doi: 10.1038/s41586-026-10644-y.
+Erik Hemberg, Stephen Moskal, and Una-May O’Reilly. Evolving code with a large language model.
+Genetic Programming and Evolvable Machines, 25:21, 2024. doi: 10.1007/s10710-024-09494-2.
+Maximilian Herde, Bogdan Raonić, Tobias Rohner, Roger Käppeli, Roberto Molinaro, Emmanuel
+de Bézenac, and Siddhartha Mishra. Poseidon: Efficient foundation models for PDEs. In Advances
+in Neural Information Processing Systems, volume 37, pages 72525–72624, 2024. doi: 10.52202/
+079017-2311.
+17
+
+===== PAGE 18/59 =====
+Programmatic Discovery of Physical Dynamics
+Samuel Holt, Tennison Liu, and Mihaela van der Schaar. Automatically learning hybrid digital twins
+of dynamical systems. In Advances in Neural Information Processing Systems, volume 37, 2024. doi:
+10.52202/079017-2304. URL https://proceedings.neurips.cc/paper_files/paper/
+2024/hash/849b84c0038e5856f2887e5bfe6ced41-Abstract-Conference.html.
+Peiyan Hu, Rui Wang, Xiang Zheng, Tao Zhang, Haodong Feng, Ruiqi Feng, Long Wei, Yue Wang,
+Zhi-Ming Ma, and Tailin Wu. Wavelet diffusion neural operator. In International Conference on
+Learning Representations, volume 2025, pages 12291–12333, 2025.
+Peiyan Hu, Haodong Feng, Hongyuan Liu, Tongtong Yan, Wenhao Deng, Tianrun Gao, Rong Zheng,
+Haoren Zheng, Chenglei Yu, Chuanrui Wang, Kaiwen Li, Zhi-Ming Ma, Dezhi Zhou, Xingcai Lu,
+Dixia Fan, and Tailin Wu. RealPDEBench: A benchmark for complex physical systems with real-
+world data. In The Fourteenth International Conference on Learning Representations (ICLR), 2026.
+URL https://openreview.net/forum?id=y3oHMcoItR.
+Zhengyao Jiang, Dominik Schmidt, Dhruv Srikanth, Dixing Xu, Ian Kaplan, Deniss Jacenko, and
+Yuxiang Wu. AIDE: AI-driven exploration in the space of code. arXiv preprint arXiv:2502.13138,
+2025.
+Sayash Kapoor and Arvind Narayanan. Leakage and the reproducibility crisis in machine-learning-
+based science. Patterns, 4(9):100804, 2023. doi: 10.1016/j.patter.2023.100804.
+Mary Beth Kery and Brad A. Myers. Interactions for untangling messy history in a computational
+notebook. In IEEE Symposium on Visual Languages and Human-Centric Computing (VL/HCC), pages
+147–155, 2018. doi: 10.1109/VLHCC.2018.8506576.
+Dmitrii Kochkov, Jamie A. Smith, Ayya Alieva, Qing Wang, Michael P. Brenner, and Stephan Hoyer.
+Machine learning-accelerated computational fluid dynamics. Proceedings of the National Academy
+of Sciences, 118(21):e2101784118, 2021. doi: 10.1073/pnas.2101784118.
+Dmitrii Kochkov, Janni Yuval, Ian Langmore, Peter Norgaard, Jamie Smith, Griffin Mooers, Milan
+Klöwer, James Lottes, Stephan Rasp, Peter Düben, et al. Neural general circulation models for
+weather and climate. Nature, 632(8027):1060–1066, 2024. doi: 10.1038/s41586-024-07744-y.
+John R Koza. Genetic programming as a means for programming computers by natural selection.
+Statistics and computing, 4:87–112, 1994. doi: 10.1007/BF00175355.
+Mario Krenn, Robert Pollice, Si Yue Guo, Matteo Aldeghi, Alba Cervera-Lierta, Pascal Friederich,
+Gabriel dos Passos Gomes, Florian Häse, Adrian Jinich, AkshatKumar Nigam, et al. On scientific
+understanding with artificial intelligence. Nature Reviews Physics, 4(12):761–769, 2022. doi:
+10.1038/s42254-022-00518-3.
+Remi Lam, Alvaro Sanchez-Gonzalez, Matthew Willson, Peter Wirnsberger, Meire Fortunato, Ferran
+Alet, Suman Ravuri, Timo Ewalds, Zach Eaton-Rosen, Weihua Hu, Alexander Merose, Stephan
+Hoyer, George Holland, Oriol Vinyals, Jacklynn Stott, Alexander Pritzel, Shakir Mohamed, and
+Peter Battaglia. Learning skillful medium-range global weather forecasting. Science, 382(6677):
+1416–1421, 2023. doi: 10.1126/science.adi2336.
+Robert Tjarko Lange, Yuki Imajuku, and Edoardo Cetin. ShinkaEvolve: Towards open-ended and
+sample-efficient program evolution. In International Conference on Learning Representations, 2026.
+arXiv:2509.19349.
+Pat Langley, Herbert A. Simon, Gary L. Bradshaw, and Jan M. Zytkow. Scientific Discovery: Computa-
+tional Explorations of the Creative Processes. MIT Press, Cambridge, MA, 1987.
+18
+
+===== PAGE 19/59 =====
+Programmatic Discovery of Physical Dynamics
+Joel Lehman and Kenneth O. Stanley. Abandoning objectives: Evolution through the search for novelty
+alone. Evolutionary Computation, 19(2):189–223, 2011. doi: 10.1162/EVCO_a_00025.
+Joel Lehman, Jonathan Gordon, Shawn Jain, Kamal Ndousse, Cathy Yeh, and Kenneth O. Stanley.
+Evolution through large models. In Handbook of Evolutionary Machine Learning, Genetic and
+Evolutionary Computation, pages 331–366. Springer, 2023. doi: 10.1007/978-981-99-3814-8_11.
+Michael Y. Li, Emily Fox, and Noah Goodman. Automated statistical model discovery with language
+models. In Proceedings of the 41st International Conference on Machine Learning, volume 235
+of Proceedings of Machine Learning Research, pages 27791–27807. PMLR, 2024. URL https:
+//proceedings.mlr.press/v235/li24v.html.
+Shanda Li, Tanya Marwah, Junhong Shen, Weiwei Sun, Andrej Risteski, Yiming Yang, and Ameet
+Talwalkar. CodePDE: An inference framework for LLM-driven PDE solver generation. Transactions
+on Machine Learning Research, 2026. URL https://openreview.net/forum?id=eG3Qy5Oux6.
+arXiv:2505.08783.
+Zongyi Li, Nikola Kovachki, Kamyar Azizzadenesheli, Burigede Liu, Kaushik Bhattacharya, Andrew
+Stuart, and Anima Anandkumar. Fourier neural operator for parametric partial differential equations.
+In International Conference on Learning Representations (ICLR), 2021. arXiv:2010.08895.
+Knut-Andreas Lie, Olav Møyner, Elling Svee, and Jakob Torben.
+Agentic scientific simulation:
+Execution-grounded model construction and reconstruction. arXiv preprint arXiv:2603.00214,
+2026. doi: 10.48550/arXiv.2603.00214.
+Phillip Lippe, Bastiaan S. Veeling, Paris Perdikaris, Richard E. Turner, and Johannes Brandstetter. PDE-
+Refiner: Achieving accurate long rollouts with neural PDE solvers. In Advances in Neural Information
+Processing Systems, volume 36, pages 67398–67433, 2023. doi: 10.52202/075280-2946.
+Fei Liu, Tong Xialiang, Mingxuan Yuan, Xi Lin, Fu Luo, Zhenkun Wang, Zhichao Lu, and Qingfu
+Zhang. Evolution of heuristics: Towards efficient automatic algorithm design using large language
+model. In Proceedings of the 41st International Conference on Machine Learning, volume 235
+of Proceedings of Machine Learning Research, pages 32201–32223. PMLR, 2024a. URL https:
+//proceedings.mlr.press/v235/liu24bs.html.
+Yutong Liu, Ramalingam Kailasham, Pepijn G. Moerman, Aditya S. Khair, and Lauren D. Zarzar.
+Self-organized patterns in predator-prey droplets, 2024b. Dataset, CC BY 4.0.
+Yutong Liu, Ramalingam Kailasham, Pepijn G. Moerman, Aditya S. Khair, and Lauren D. Zarzar.
+Self-organized patterns in non-reciprocal active droplet systems. Angewandte Chemie International
+Edition, 63(49):e202409382, 2024c. doi: 10.1002/anie.202409382.
+Zhuang Liu, Hanzi Mao, Chao-Yuan Wu, Christoph Feichtenhofer, Trevor Darrell, and Saining Xie. A
+convnet for the 2020s. In IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR),
+pages 11966–11976, 2022. doi: 10.1109/CVPR52688.2022.01167.
+Chris Lu, Cong Lu, Robert Tjarko Lange, Yutaro Yamada, Shengran Hu, Jakob Foerster, David Ha,
+and Jeff Clune. Towards end-to-end automation of AI research. Nature, 651:914–919, 2026. doi:
+10.1038/s41586-026-10265-5.
+Pingchuan Ma, Tsun-Hsuan Wang, Minghao Guo, Zhiqing Sun, Joshua B. Tenenbaum, Daniela Rus,
+Chuang Gan, and Wojciech Matusik. LLM and simulation as bilevel optimizers: A new paradigm to
+advance physical scientific discovery. In Proceedings of the 41st International Conference on Machine
+Learning, volume 235 of Proceedings of Machine Learning Research, pages 33940–33962, 2024a.
+URL https://proceedings.mlr.press/v235/ma24m.html.
+19
+
+===== PAGE 20/59 =====
+Programmatic Discovery of Physical Dynamics
+Yecheng Jason Ma, William Liang, Guanzhi Wang, De-An Huang, Osbert Bastani, Dinesh Jayaraman,
+Yuke Zhu, Linxi Fan, and Anima Anandkumar. Eureka: Human-level reward design via coding large
+language models. In International Conference on Learning Representations, 2024b. arXiv:2310.12931.
+Syukuro Manabe and Richard T Wetherald. Thermal equilibrium of the atmosphere with a given
+distribution of relative humidity. Journal of the Atmospheric Sciences, 24(3):241–259, 1967. doi:
+10.1175/1520-0469(1967)024<0241:TEOTAW>2.0.CO;2.
+Rudy Morel, Jiequn Han, and Edouard Oyallon. DISCO: learning to discover an evolution operator for
+multi-physics-agnostic prediction. In Proceedings of the 42nd International Conference on Machine
+Learning, 2025.
+Jean-Baptiste Mouret and Jeff Clune. Illuminating search spaces by mapping elites. arXiv preprint
+arXiv:1504.04909, 2015.
+Alexander Novikov, Ngân V˜u, Marvin Eisenberger, Emilien Dupont, Po-Sen Huang, Adam Zsolt Wagner,
+Sergey Shirobokov, Borislav Kozlovskii, Francisco J. R. Ruiz, Abbas Mehrabian, M. Pawan Kumar,
+Abigail See, Swarat Chaudhuri, George Holland, Alex Davies, Sebastian Nowozin, Pushmeet Kohli,
+and Matej Balog. AlphaEvolve: A coding agent for scientific and algorithmic discovery. arXiv
+preprint arXiv:2506.13131, 2025.
+Ruben Ohana, Michael McCabe, Lucas Meyer, Rudy Morel, et al. The well: a large-scale collection
+of diverse physics simulations for machine learning. In Advances in Neural Information Processing
+Systems (Datasets and Benchmarks), volume 37, pages 44989–45037, 2024. doi: 10.52202/
+079017-1430.
+B Paczynski. Evolution of single stars. i. stellar evolution from main sequence to white dwarf or
+carbon ignition. Acta Astronomica, 20:47, 1970.
+Donggeun Park, Hyeonbin Moon, and Seunghwa Ryu. A self-correcting multi-agent LLM framework
+for language-based physics simulation and explanation. npj Artificial Intelligence, 2:10, 2026. doi:
+10.1038/s44387-025-00057-z.
+Justyna Petke, Saemundur O. Haraldsson, Mark Harman, William B. Langdon, David R. White, and
+John R. Woodward. Genetic improvement of software: A comprehensive survey. IEEE Transactions
+on Evolutionary Computation, 22(3):415–432, 2018. doi: 10.1109/TEVC.2017.2693219.
+Tobias Pfaff, Meire Fortunato, Alvaro Sanchez-Gonzalez, and Peter W. Battaglia. Learning mesh-based
+simulation with graph networks. In International Conference on Learning Representations (ICLR),
+2021.
+Christopher Rackauckas, Yingbo Ma, Julius Martensen, Collin Warner, Kirill Zubov, Rohit Supekar,
+Dominic Skinner, Ali Ramadhan, and Alan Edelman. Universal differential equations for scientific
+machine learning. arXiv preprint arXiv:2001.04385, 2020. doi: 10.48550/arXiv.2001.04385.
+M. Raissi, P. Perdikaris, and G.E. Karniadakis. Physics-informed neural networks: A deep learn-
+ing framework for solving forward and inverse problems involving nonlinear partial differential
+equations. Journal of Computational Physics, 378:686–707, 2019. doi: 10.1016/j.jcp.2018.10.045.
+Markus Reichstein, Gustau Camps-Valls, Bjorn Stevens, Martin Jung, Joachim Denzler, Nuno Carval-
+hais, and Prabhat. Deep learning and process understanding for data-driven earth system science.
+Nature, 566(7743):195–204, 2019. doi: 10.1038/s41586-019-0912-1.
+20
+
+===== PAGE 21/59 =====
+Programmatic Discovery of Physical Dynamics
+Bernardino Romera-Paredes, Mohammadamin Barekatain, Alexander Novikov, Matej Balog, M. Pawan
+Kumar, Emilien Dupont, Francisco J. R. Ruiz, Jordan S. Ellenberg, Pengming Wang, Omar Fawzi,
+et al. Mathematical discoveries from program search with large language models. Nature, 625:
+468–475, 2024. doi: 10.1038/s41586-023-06924-6.
+Olaf Ronneberger, Philipp Fischer, and Thomas Brox. U-net: Convolutional networks for biomedical im-
+age segmentation. In Medical Image Computing and Computer-Assisted Intervention (MICCAI), volume
+9351 of Lecture Notes in Computer Science, pages 234–241, 2015. doi: 10.1007/978-3-319-24574-4_
+28.
+Cynthia Rudin. Stop explaining black box machine learning models for high stakes decisions and use
+interpretable models instead. Nature machine intelligence, 1(5):206–215, 2019.
+Samuel H. Rudy, Steven L. Brunton, Joshua L. Proctor, and J. Nathan Kutz. Data-driven discovery of
+partial differential equations. Science Advances, 3(4), 2017. doi: 10.1126/sciadv.1602614.
+Alvaro Sanchez-Gonzalez, Jonathan Godwin, Tobias Pfaff, Rex Ying, Jure Leskovec, and Peter Battaglia.
+Learning to simulate complex physics with graph networks. In Proceedings of the 37th International
+Conference on Machine Learning, 2020.
+Michael Schmidt and Hod Lipson. Distilling free-form natural laws from experimental data. Science,
+324(5923):81–85, 2009. doi: 10.1126/science.1165893.
+Galit Shmueli. To explain or to predict? Statistical Science, 25(3):289–310, 2010. doi: 10.1214/
+10-STS330.
+Parshin Shojaee, Kazem Meidani, Shashank Gupta, Amir Barati Farimani, and Chandan Reddy. LLM-
+SR: Scientific equation discovery via programming with large language models. In International
+Conference on Learning Representations (ICLR), 2025a.
+Parshin Shojaee, Ngoc-Hieu Nguyen, Kazem Meidani, Amir Barati Farimani, Khoa D. Doan, and
+Chandan K. Reddy. LLM-SRBench: A new benchmark for scientific equation discovery with large
+language models. In Proceedings of the 42nd International Conference on Machine Learning, volume
+267 of Proceedings of Machine Learning Research, pages 55325–55359, 2025b.
+Lisa B. Soros and Kenneth O. Stanley. Identifying necessary conditions for open-ended evolution
+through the artificial life world of chromaria. In Artificial Life 14: Proceedings of the Fourteenth
+International Conference on the Synthesis and Simulation of Living Systems, pages 793–800. MIT
+Press, 2014. doi: 10.7551/978-0-262-32621-6-ch128.
+Volker Springel, Simon D. M. White, Adrian Jenkins, Carlos S. Frenk, Naoki Yoshida, Liang Gao,
+Julio Navarro, Robert Thacker, Darren Croton, John Helly, John A. Peacock, Shaun Cole, Peter
+Thomas, Hugh Couchman, August Evrard, Jörg Colberg, and Frazer Pearce. Simulations of the
+formation, evolution and clustering of galaxies and quasars. Nature, 435(7042):629–636, 2005.
+doi: 10.1038/nature03597.
+Elizabeth S. Z. Tan, Adil Soubki, and Miles Cranmer. Symtorch: A framework for symbolic distillation
+of deep neural networks. In Catch, Adapt, and Operate Workshop at ICLR, 2026. URL https:
+//openreview.net/forum?id=2rE7gVcPit.
+Yujin Tang, Edoardo Cetin, Jinglue Xu, Qi Sun, Stefan Nielsen, Vincent Richard, Haruto Goda,
+Iaroslav Tymchenko, Nhan Nguyen, Hyunin Lee, et al. Sakana Fugu technical report. arXiv preprint
+arXiv:2606.21228, 2026.
+21
+
+===== PAGE 22/59 =====
+Programmatic Discovery of Physical Dynamics
+Allison Tong, Peter Sainsbury, and Jonathan Craig. Consolidated criteria for reporting qualitative
+research (COREQ): a 32-item checklist for interviews and focus groups. International Journal for
+Quality in Health Care, 19(6):349–357, 2007. doi: 10.1093/intqhc/mzm042.
+Eleuterio F. Toro. Riemann Solvers and Numerical Methods for Fluid Dynamics: A Practical Introduction.
+Springer-Verlag, Berlin, Heidelberg, 3rd edition, 2009. ISBN 978-3-540-25202-3. doi: 10.1007/
+b79761.
+Silviu-Marian Udrescu and Max Tegmark. AI Feynman: A physics-inspired method for symbolic
+regression. Science Advances, 6(16):eaay2631, 2020. doi: 10.1126/sciadv.aay2631.
+G.D. Weymouth and B. Font. WaterLily.jl: A differentiable and backend-agnostic Julia solver for
+incompressible viscous flow around dynamic bodies. Computer Physics Communications, 315:
+109748, 2025. doi: 10.1016/j.cpc.2025.109748.
+Matt L. Wiemann, Lindsay M. Smith, Peter Melchior, Siddharth Mishra-Sharma, Andrew Gordon
+Wilson, Pavel Izmailov, and Carolina Cuesta-Lázaro. DiscoverPhysics: Benchmarking LLMs for
+out-of-the-box scientific thinking. arXiv preprint arXiv:2605.26087, 2026.
+Jianke Yang, Ohm Venkatachalam, Mohammad Kianezhad, Sharvaree Vadgama, and Rose Yu. Think
+like a scientist: Physics-guided LLM agent for equation discovery. arXiv preprint arXiv:2602.12259,
+2026. doi: 10.48550/arXiv.2602.12259.
+John Yang, Carlos E. Jimenez, Alexander Wettig, Kilian Lieret, Shunyu Yao, Karthik Narasimhan, and
+Ofir Press. SWE-agent: Agent-computer interfaces enable automated software engineering. In
+Advances in Neural Information Processing Systems, volume 37, pages 50528–50652, 2024. doi:
+10.52202/079017-1601.
+Shunyu Yao, Jeffrey Zhao, Dian Yu, Nan Du, Izhak Shafran, Karthik Narasimhan, and Yuan Cao. ReAct:
+Synergizing reasoning and acting in language models. In International Conference on Learning
+Representations, 2023. arXiv:2210.03629.
+Seungwoo Yoo, Juil Koo, Daehyeon Choi, and Minhyuk Sung. DiffusionRollout: Uncertainty-aware
+rollout planning in long-horizon PDE solving. Transactions on Machine Learning Research, 2 2026.
+URL https://openreview.net/forum?id=OCzcGOzgzz. arXiv:2602.13616.
+Tom Zahavy. Position: LLMs can’t jump. In Proceedings of the 43rd International Conference on Machine
+Learning, 2026. URL https://openreview.net/forum?id=klU4737opt.
+Tianshi Zheng, Kiu Wai Tam, Kim Hue Nam Nguyen, Baixuan Xu, Zhaowei Wang, Ji-
+ayang
+Cheng,
+Hong
+Ting
+Tsang,
+Weiqi
+Wang,
+Jiaxin
+Bai,
+Tianqing
+Fang,
+Yangqiu
+Song, Ginny Wong, and Simon See.
+NewtonBench:
+Benchmarking generalizable sci-
+entific law discovery in LLM agents.
+In International Conference on Learning Represen-
+tations, 2026.
+URL https://proceedings.iclr.cc/paper_files/paper/2026/hash/
+a0e1c2c40fc245b5fe7251ea33fbb045-Abstract-Conference.html.
+22
+
+===== PAGE 23/59 =====
+Programmatic Discovery of Physical Dynamics
+Appendix contents
+A
+AutoSim method details
+24
+A.1 AutoSim search details . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+24
+A.2 Tools . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+25
+A.3
+Knowledge base structure
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+26
+A.4 Code complexity
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+26
+A.5
+Search and training cost . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+27
+A.6
+Inference cost of the compared methods
+. . . . . . . . . . . . . . . . . . . . . . . . .
+27
+A.7
+Statistics and reproducibility . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+28
+B
+Ablations and sensitivity analyses
+29
+B.1
+System component ablations . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+29
+B.2
+Coding agent
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+31
+B.3
+Simulation language . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+31
+C
+Experimental design
+32
+C.1
+Dataset configuration . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+32
+C.2
+Baseline configurations . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+34
+D Physics of three AutoSim programs
+35
+D.1 Generated solution for Acoustic discontinuous . . . . . . . . . . . . . . . . . . . . . .
+36
+D.2 Generated solution for Multi-quadrant Euler . . . . . . . . . . . . . . . . . . . . . . .
+38
+D.3 Generated solution for Shear flow . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+40
+D.4 Assessment of the inspected solvers . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+42
+E
+Non-canonical physical processes
+42
+E.1
+Fractional dispersion . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+42
+E.2
+Regularized transport
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+43
+E.3
+Non-Euclidean transport . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+44
+E.4
+Programs selected on the constructed systems . . . . . . . . . . . . . . . . . . . . . .
+44
+F
+Supplementary results
+45
+F.1
+AutoSim search histories . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+45
+F.2
+Physical analysis of the RealPDEBench observations . . . . . . . . . . . . . . . . . . .
+45
+F.3
+Comparison results . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+48
+G Interview study design
+52
+G.1 Research team and reflexivity . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+52
+G.2 Recruitment and participants
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+52
+G.3 Interview protocol
+. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+52
+G.4 Ethics and consent . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+53
+G.5 Coding procedure . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+53
+G.6 Analysis . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+53
+H Author contributions
+59
+23
+
+===== PAGE 24/59 =====
+Programmatic Discovery of Physical Dynamics
+A. AutoSim method details
+A high-level description of AutoSim is given in Section 3. This appendix details the search configu-
+ration, the command-line tools for inspecting the knowledge base, the database schema, program
+size during search, search and inference costs, and statistical procedures.
+A.1. AutoSim search details
+The AutoSim experiments share a core search configuration across the 20 datasets. Each search
+begins with an empty program archive and a budget of 30 iterations. The first iteration writes an
+initial program; later iterations select a parent, modify its source, and analyze the measured outcome
+(Section 3.1). Drawing on minimal-criterion open-ended evolution (Section 2.2), a candidate enters
+the archive whenever it defines the required interface and executes without error; its error need
+not improve on that of its parent. There is no cap on model structure beyond a maximum source
+length per candidate, and programs grow rapidly in lines of code and function definitions early in
+search (Fig. 7). Because agents choose where to branch in the program tree using error metrics,
+prior analyses, and source code, the agents act as the search heuristic and produce diverse tree
+topologies across datasets (Fig. 18). The main searches generate Julia programs with observation
+tools, access to earlier analyses, and an optional fit(train) procedure enabled so a candidate can
+estimate physical or numerical parameters from training examples. The system does not prescribe
+the candidate’s equations, parameter count, solver, or integration step size.
+Candidates are evaluated over 32 prediction steps during search (16 on Droplets, whose recorded
+windows hold 48 frames), while post-search extended evaluation runs up to 256 steps, capped by
+the available trajectory length (114 steps on Droplets). The shorter horizon supplies rapid feedback
+during model construction; the longer horizon tests whether agreement persists as predictions are
+fed back into the simulator. For the results tables, fit(train) receives the 32-step search horizon
+during extended evaluation, testing extrapolation beyond the fitting horizon; the rollout figures
+come from a separate evaluation in which fit(train) received full-horizon training targets. On
+Droplets, the tables and the rollout figure come from one evaluation in which fit(train) receives
+the 16 target steps of each training window. Each agent call has a nominal 12-minute time limit,
+and simulation execution has separate wall-time and CPU-time limits. A search can stop before 30
+iterations when every scored field reaches a raw validation RMSE of at most 10−4, or when execution
+cannot continue.
+For reporting, we select the lowest-validation-RMSE program among active candidates that pass a
+dynamics check and a source-code check. The dynamics check compares the temporal variance of
+predicted and reference fields: for each field, variance is computed over time at each spatial location,
+averaged over space, and accumulated across finite rollouts. We compute the absolute difference
+between one and the predicted-to-reference variance ratio, then average over fields with nonzero
+reference variance. A candidate must score below 0.7; a static prediction yields one whenever the
+reference changes. A separate source-code check looks for state evolution and spatial operations,
+excluding direct copying and, for Julia, spatially uncoupled recurrences. An inconclusive source check
+defers eligibility to the dynamics check, whereas a missing or non-finite dynamics estimate fails.
+These checks act as practical selection heuristics; they do not verify physical correctness. On the five
+observational datasets, the dynamics check changed the reported program in 6 of 19 searches and
+the source-code check in none. In each of those six searches, the unchecked lowest-validation-RMSE
+program has lower test vRMSE at 𝑡+4, 𝑡+16, and 𝑡+32 (and at the terminal step in three) and a longer
+correlation duration than the reported program, though reporting it would leave the best method in
+every cell of Table 5 unchanged. If no candidate passes both checks, the lowest-error active candidate
+24
+
+===== PAGE 25/59 =====
+Programmatic Discovery of Physical Dynamics
+is retained as a fallback. The comparison tables include every search of this configuration with a
+completed test evaluation, up to four per dataset.
+A.2. Tools
+AutoSim exposes a fixed suite of command-line tools so coding agents can inspect datasets, candidate
+programs, calibration records, and accumulated analyses in a standardized way. The modification call
+accepts only the commands below and two dataset-inspection commands, and the selection call could
+also run other AutoSim commands, such as help and visualization commands. The interface allows
+agents to read the accumulated search state and append notes or analyses while keeping evaluator
+records immutable. Observation tools supply an initial profile of the training data (dimensions, value
+ranges, and temporal variation) and, during search, errors resolved by field and time, spectral and
+gradient diagnostics, and visual rollout comparisons. Fig. 6 shows how often each agent call used
+each command during a search; most calls come from the selection call, mainly simulation show.
+0
+20
+40
+mean calls
+per search
+Selection
+Modification
+Analysis
+1
+5
+10
+15
+20
+25
+30
+iteration
+0.01
+0.1
+1
+10
+100
+a Calls per search
+Selection
+Modification
+Analysis Searches
+mean per search
+kb status
+11
+1.4
+0
+74
+kb query
+67
+8.4
+0
+74
+simulation ls
+59
+1.7
+0.4
+74
+simulation show
+558
+86
+0.4
+74
+simulation best
+0.5
+1.4
+0
+59
+simulation note
+0
+0
+0
+0
+analysis ls
+58
+12
+0.1
+74
+observation ls
+26
+2.4
+<0.1
+74
+observation show
+44
+1.7
+0
+74
+calibration ls
+40
+2.3
+<0.1
+74
+calibration show
+18
+2.4
+<0.1
+71
+observe operator
+0.9
+0.9
+0
+30
+other commands
+141
+1.8
+0.4
+74
+all commands 1023
+123
+1.4
+74
+b Calls per iteration
+mean calls
+per search
+(all calls)
+Figure 6 | Command use by the AutoSim agents in 74 searches on 19 datasets. a, Mean calls per
+search to each command by the selection, modification and analysis calls, and the number of searches
+that called it. Other commands are help requests and commands outside the list below. b, Mean calls
+per search at each iteration, by agent call (top) and by command over all three calls (bottom). Omits
+the three Rayleigh-Taylor searches (truncated logs).
+kb status Reports every dataset in the knowledge base with its current best simulation.
+kb query <text> Ranks datasets, simulations, and analyses by free-text relevance.
+simulation ls Lists stored simulations, filtered by dataset and by active, superseded, or removed
+status.
+simulation show <id> Prints one simulation in full: source, lineage, and metrics, where
+valRmsePerChannel reports validation error per scored channel.
+simulation best --dataset <id> Returns the current best simulation for one dataset.
+simulation note <id> Records or updates agent notes attached to a stored simulation (disabled
+in read-only knowledge-base mode).
+analysis ls Lists the accumulated analyses and their findings for a dataset.
+observation ls Lists durable observations, filtered by dataset, by the simulation that produced
+them, and by status.
+25
+
+===== PAGE 26/59 =====
+Programmatic Discovery of Physical Dynamics
+observation show <id> Prints one observation with its provenance and the conditions under
+which it applies.
+calibration ls Lists the calibration records available for a dataset.
+calibration show <id> Prints one calibration record, holding reusable fit() code that a later
+candidate can adapt.
+observe operator Reports the per-mode linear symbol implied by the data’s time derivatives after
+subtracting an agent-declared nonlinearity. It imposes no operator family: it regresses the
+remainder on the field over time and returns the growth rate and frequency at each wavenumber.
+A.3. Knowledge base structure
+The knowledge base is a SQLite database written by the AutoSim control process and, when curation
+is enabled, by the agent’s simulation note command.
+datasets One row per target: field names, tags, horizon, an access code that the trusted process
+resolves to the split data, a curated development log appended by the agent, and separate lists
+of dead ends and confirmed discoveries.
+simulations One row per candidate program: its source in runCode, the language, the executed
+measurements in metrics, the analysis call’s notes in notes, and a status of active, superseded,
+or removed. Superseded candidates remain stored and queryable as parents.
+observations One row per measurement returned by an observation tool, recording the tool and
+version, scope and parameters, measured values, and applicability conditions.
+analyses One row per agent analysis: the hypothesis, proposed change, expected effect, cited
+observations, and resulting candidate.
+calibrations Reusable fit() code for a dataset together with its source simulations, allowing
+later candidates to adapt an existing fitting procedure.
+capabilities Content-addressed utility code shared across candidates, stored separately so a
+utility remains available even if the candidate that introduced it is superseded.
+lineage One row per edge, (childId, parentId), with its relation and rationale. This table
+defines the program trees in Fig. 18; a candidate’s ancestry is read directly from this table,
+independent of any parent the agent mentions in text.
+A candidate is thus stored across three separate tables: its source, executed metrics, and notes in
+simulations, its search ancestry in lineage, and the proposal that produced it in analyses.
+A.4. Code complexity
+A search constructs both a physical model and the software required to execute it. In Fig. 7, non-blank
+source length (including comments) grows fastest during early iterations and then fluctuates over a
+broad range of sizes as candidates are refined. The program audits in Appendix D show why length
+alone is an incomplete measure of model complexity: boundary handling, grid interpolation, and
+numerical integration account for much of the code needed to make a physical hypothesis executable.
+Line and function counts therefore measure implementation structure; they do not count independent
+physical assumptions or determine how easily a scientist can read the model. Larger candidates show
+a modest association with lower normalized error, though later candidates also benefit from earlier
+search iterations, so this trend does not isolate an effect of adding code. Post-search simplification
+26
+
+===== PAGE 27/59 =====
+Programmatic Discovery of Physical Dynamics
+0
+5
+10
+15
+20
+25
+30
+search iteration
+0
+250
+500
+750
+1000
+1250
+1500
+1750
+2000
+non-blank lines of code
+function definitions
+5
+20
+40
+60
+0.0
+0.5
+1.0
+normalized validation vRMSE
+Figure 7 | Program size during search. Each point is an admitted candidate from 79 searches across
+20 datasets: the 77 searches behind the comparison tables and two additional searches without a
+completed test evaluation (on Cylinder flow observations and Rayleigh-Taylor). Lines count non-blank
+source lines; marker size indicates function definitions.
+that preserves predictive accuracy while reducing implementation boilerplate is a natural follow-up
+step.
+A.5. Search and training cost
+Developing a simulation model involves both proposing candidate code and evaluating its dynamics.
+Fig. 8 separates candidate generation time from evaluation time per iteration across datasets. Gen-
+eration dominates on most datasets, whereas evaluation is the larger component on Active matter,
+Multi-quadrant Euler, Rayleigh-Taylor, and Shear flow. Because evaluation time varies far more across
+datasets than generation time, efficiency gains come from different mechanisms depending on the
+bottleneck: tighter search budgets where LLM proposals dominate, and cheaper proxy screening
+where simulation execution dominates.
+Across the 77 searches with completed test evaluations behind the comparison tables, a search took
+a median of 10 hours on 8 CPU cores and used a median of 90 million provider-counted tokens,
+including 10 million uncached input and output tokens. For comparison, a single baseline training
+job took a median of 0.48 GPU-hours for U-Net, 0.8 for ConvNeXt U-Net and FNO, 3.2 for DISCO (in
+addition to 306 GPU-hours of shared pretraining across datasets), and 10 for SymTorch on one H100
+GPU (four GPUs for DISCO on Droplets; Appendix C.2); PySR took a median of 0.4 CPU-hours, and a
+ShinkaEvolve search took a median of 5.4 hours on one CPU core.
+A.6. Inference cost of the compared methods
+Once a program or neural network has been learned, the remaining cost is running it forward in time.
+Fig. 9 reports the wall time each method requires for a single 32-step autoregressive rollout on its
+standard hardware: 8 CPU threads for programmatic and symbolic methods, and one GPU with 8
+CPU threads for the four neural networks.
+Symbolic regression is the fastest family at inference: PySR is fastest on 16 of 20 datasets, with
+median rollout times of 0.05 seconds for PySR and 0.09 seconds for SymTorch. The three smaller
+neural networks follow on GPU, with medians of 0.14 seconds for U-Net, 0.16 seconds for FNO, and
+27
+
+===== PAGE 28/59 =====
+Programmatic Discovery of Physical Dynamics
+Acoustic discontinuous
+Acoustic inclusions
+Acoustic maze
+Active matter
+Multi-quadrant Euler
+Gray-Scott
+Rayleigh-Taylor
+Shear flow
+Turbulent radiative layer
+Cylinder flow
+Foil flow
+Fluid-structure interaction
+Fractional dispersion
+Non-Euclidean transport
+Regularized transport
+Cylinder flow observations
+Foil flow observations
+Fluid-structure observations
+ScalarFlow
+Droplets
+Average
+0
+10
+20
+30
+40
+50
+minutes per iteration
+established simulations
+non-canonical
+observational
+0
+0.2
+0.4
+0.6
+0.8
+tokens per iteration (millions)
+†
+agent time
+evaluation time
+cached input (right axis)
+uncached input
+output, incl. reasoning
+† partial usage records
+Figure 8 | Recorded time of candidate generation and evaluation per search iteration, by dataset.
+Segments show medians across searches of per-search iteration averages; whiskers span the minimum
+and maximum combined costs. Token counts cover the request that generates the candidate, about
+15% of total tokens over a search.
+0.20 seconds for ConvNeXt U-Net. Programmatic regression sits between those networks and DISCO:
+median rollout times are 1.9 seconds for AutoSim and 2.1 seconds for ShinkaEvolve, and AutoSim
+is faster than DISCO on 15 of 20 datasets. DISCO has a median of 6.6 seconds, making it the slowest
+neural network on every dataset and the slowest method overall on 13 of 20 datasets. Part of the
+speed gap between generated programs and the smaller neural networks reflects hardware: on the
+same 8 CPU threads used for programs, U-Net, FNO, and ConvNeXt U-Net run five to ten times slower
+than on a GPU, placing them in the same range as programmatic solvers. Generated program speed
+also depends strongly on the numerical scheme selected during search: AutoSim is the slowest
+method on Active matter (22 seconds), Multi-quadrant Euler (214 seconds), and Shear flow (588
+seconds).
+A.7. Statistics and reproducibility
+Each entry of Table 3 through Table 5 reports the median across repetitions of one method on one
+dataset: up to four independent AutoSim searches with identical settings and three training runs of
+each baseline with distinct random seeds. All repetitions are scored with the same evaluation procedure
+on identical test windows (Appendix C.1). Predicted fields are clamped before scoring to bound
+diverging rollouts, and any repetition without a finite value at a given step is excluded from the median
+at that step. Comparisons in the main tables, Fig. 1d, and the ablations (Appendix B) are descriptive
+and use no hypothesis tests. Two appendix analyses apply rank tests: a Friedman test with Nemenyi
+critical difference at 𝛼= 0.05 over the 48 test initial conditions of the RealPDEBench observations
+(Appendix F.2) and a Friedman test over four datasets for the coding-agent comparison (Fig. 11).
+Every method is evaluated on every dataset, so no group allocation, randomization, or blinding
+applies. The AutoSim software is available at https://github.com/SakanaAI/AutoSim.
+28
+
+===== PAGE 29/59 =====
+Programmatic Discovery of Physical Dynamics
+Acoustic discontinuous
+Acoustic inclusions
+Acoustic maze
+Active matter
+Multi-quadrant Euler
+Gray-Scott
+Rayleigh-Taylor
+Shear flow
+Turbulent radiative layer
+Cylinder flow
+Foil flow
+Fluid-structure interaction
+Fractional dispersion
+Non-Euclidean transport
+Regularized transport
+Cylinder flow observations
+Foil flow observations
+Fluid-structure observations
+ScalarFlow
+Droplets
+0.01
+0.1
+1
+10
+100
+1000
+seconds per rollout to t+32
+The Well
+RealPDEBench, simulated
+Non-canonical
+Observational
+circles and squares (programs, symbolic regression): 8 CPU threads      triangles (neural models): one GPU
+AutoSim
+ShinkaEvolve
+SymTorch
+PySR
+DISCO
+FNO
+CNext U-Net
+U-Net
+Figure 9 | Inference time of each method on each dataset: wall time of one autoregressive rollout of
+one initial condition to prediction step 32, on a logarithmic scale. Each marker is one repetition of a
+method on a dataset, giving the median over three initial conditions with up to five timed rollouts
+each, after one untimed warm-up rollout. Circles mark programmatic methods and squares symbolic
+regression methods, both executed on 8 CPU threads. Triangles mark neural networks executed on
+one GPU with 8 CPU threads, including host–device transfers. Loading, compilation, scoring, and the
+one-time fit() call of AutoSim programs are excluded. Lines join datasets of one method within a
+group for visual clarity only.
+B. Ablations and sensitivity analyses
+This appendix evaluates how AutoSim depends on its system components (Appendix B.1), the choice
+of coding agent (Appendix B.2), and the simulation programming language (Appendix B.3).
+B.1. System component ablations
+We ablate AutoSim across seven datasets to examine how tool use, persistent memory, and agent-
+guided parent selection affect model discovery. Four configurations are compared:
+AutoSim (full).
+Agents inspect observations and prior programs through dedicated tools, consult
+the knowledge base, choose which parent version to revise, and can call fit(train). Dataset
+descriptions and field names provide scientific context. This is the reference configuration.
+No tools.
+Each coding-agent session is replaced by a single model response with no shell commands,
+file access, or code execution inside the call. The harness assembles context for parent selection, pro-
+gram modification, and analysis, supplying the selected parent’s source and recorded measurements,
+then executes and records the returned program. This condition retains AutoSim’s search archive
+and memory while testing the contribution of interactive tool use within each call.
+Simple search.
+Agentic parent selection is replaced by a greedy (1 + 1) search: one active parent
+produces one proposed child, and the program with lower validation RMSE becomes the next parent.
+The modification prompt includes the parent’s source and per-field training and validation errors,
+29
+
+===== PAGE 30/59 =====
+Programmatic Discovery of Physical Dynamics
+200
+500
+1000 2000
+10−8
+10−6
+10−4
+10−2
+100
+Acoustic discontinuous
+500
+1000
+2000
+10−4
+10−2
+100
+Acoustic inclusions
+500
+1000
+2000
+10−2
+10−1
+100
+Acoustic maze
+100
+1000
+10−5
+10−3
+10−1
+Gray-Scott
+1000
+2000
+10−4
+10−3
+10−2
+10−1
+100
+Fractional dispersion
+1000
+2000
+10−6
+10−4
+10−2
+100
+Regularized transport
+500
+1000
+2000
+0.5
+1
+Scalarflow
+AutoSim
+no tools
+simple search
+simple agent
+ 
+search
+median
+arm hull
+generation time per iteration (s)
+vRMSE at t+32
+Figure 10 | Error and cost of AutoSim and its ablations across seven datasets. Each point is one
+independent search, plotting validation vRMSE at step 32 against mean generation time per iteration
+on logarithmic axes. Stars mark configuration medians and shaded regions enclose the four searches
+per arm. Lower points have lower error and points further left require less generation time per
+iteration. AutoSim achieves the lowest median error on three datasets and no tools on two, while no
+tools takes two to twelve times longer per iteration.
+while access to the wider program archive, prior analyses, and observation tools (Appendix A.2) is
+removed; parameter fitting remains enabled. This condition tests greedy error-driven refinement
+against archive-informed selection.
+Simple agent.
+The coding agent is repeatedly prompted to propose a program without parent
+selection, knowledge-base history, dedicated observation tools, reusable-code lookup, or parameter
+fitting. The agent retains its general command-line environment and the scientific task description,
+and the system executes and logs each submission. This condition tests what the structured search
+loop adds beyond repeated coding-agent calls.
+No single configuration dominates all seven datasets (Fig. 10). AutoSim obtains the lowest median
+validation error on three datasets (and the single most accurate search on four of seven), no tools
+on two, and simple search and simple agent on one each. Two systematic effects stand out. First,
+interactive tool use substantially reduces generation cost: AutoSim and no tools reach comparable
+errors on most datasets, yet no tools takes two to twelve times longer per iteration. Second, removing
+the program archive hurts accuracy: greedy simple search has the highest median error on four
+datasets, and simple agent, while fastest on five datasets, ranks third or last by median error on five.
+Because each reduced arm alters multiple components together, these comparisons do not isolate
+individual factors, though they are consistent with the scientific modeling process in which retaining
+lower-scoring intermediate hypotheses informs later revisions.
+30
+
+===== PAGE 31/59 =====
+Programmatic Discovery of Physical Dynamics
+B.2. Coding agent
+A coding agent pairs a language model with an execution environment for reading files, running
+command-line tools, and writing source code. AutoSim invokes a coding agent separately for each
+selection, modification, and analysis call, passing search history through the knowledge base and
+prompt context so no single session must hold the entire search.
+The main experiments use Fugu-ultra (Tang et al., 2026) through Codex at maximum reasoning
+effort. To test sensitivity to the underlying coding agent, we also run Fugu (Tang et al., 2026) and
+GPT-5.6-sol through Codex, and Claude Opus 4.8 through Claude Code, across all three call types
+while keeping Julia as the simulation language.
+1
+2
+3
+4
+CD 2.35
+1.50  gpt-5.6-sol
+2.00  fugu-ultra
+fugu  2.75
+Opus 4.8  3.75
+Figure 11 | Critical difference diagram comparing coding agents inside AutoSim. Ranks are based
+on median vRMSE at prediction step 32 across four datasets (rank 1 is best). The horizontal bar
+connects agents not separated at 𝛼= 0.05; a Friedman test over the four datasets does not reject
+equal ranks (𝑝= 0.075).
+Across four datasets with up to four independent searches per configuration, all four agents produce
+working searches and lie within the critical difference (Fig. 11). GPT-5.6-sol attains the lowest average
+rank, followed by Fugu-ultra, though the Friedman test finds no statistically significant separation
+(𝑝= 0.075) on this four-dataset sample.
+B.3. Simulation language
+Although the main experiments generate Julia programs, AutoSim is language-agnostic; here we
+compare Julia against Python across five datasets. Both languages implement the same rollout
+interface (Equation 1), may call scientific libraries available in their environment, and are scored
+identically by the evaluator.
+1e-7 1e-5 0.001 0.1
+50
+100
+200
+evaluation time (s)
+Acoustic discontinuous
+0.00010.001 0.01
+0.1
+50
+200
+1000
+Acoustic maze
+1e-5
+0.001
+0.1
+10
+50
+200
+Gray-Scott
+0.0001
+0.01
+1
+100
+1000
+Fractional dispersion
+0.05
+0.1
+10
+100
+ScalarFlow
+validation RMSE
+Julia
+Python
+candidate
+selected simulator
+Figure 12 | Evaluation time and prediction error for AutoSim searches generating Julia versus Python
+programs.
+Both languages yield accurate simulators, with dataset-dependent trade-offs between accuracy and
+31
+
+===== PAGE 32/59 =====
+Programmatic Discovery of Physical Dynamics
+evaluation time (Fig. 12). On Acoustic discontinuous, both languages reach very low validation
+error and selected Julia programs generally evaluate faster. On Gray-Scott and ScalarFlow, Python
+programs often evaluate faster at comparable error. On Acoustic maze and Fractional dispersion,
+outcomes span a wider range with substantial overlap between languages. No single language is
+uniformly superior for both accuracy and evaluation cost.
+Because the comparison evaluates programs discovered independently in each environment, execution
+time reflects differences in chosen libraries, equations, and integrators alongside language speed.
+For example, many Julia candidates for ScalarFlow call a library differential-equation solver with
+adaptive internal stepping, whereas Python candidates often implement explicit custom time stepping.
+The plotted evaluation time also includes process startup, library imports, and Julia compilation,
+capturing the full per-iteration cost paid during search in addition to advancing the simulator.
+C. Experimental design
+This appendix specifies how the datasets are split and sampled, what contextual information is
+supplied during search, and how each baseline method is configured.
+C.1. Dataset configuration
+Each evaluation sample is a temporal window consisting of 𝑘input frames followed by target frames
+to be predicted autoregressively. Because multiple windows can be drawn from a single physical
+trajectory, assigning windows to training, validation, and test roles does not always separate underlying
+simulations or recordings. Training windows support parameter fitting, validation windows guide
+model selection, and test windows produce the reported scores. During search, the coding agent could
+read validation data, including cached evaluator validation windows, so validation observations could
+inform both program construction and selection. Test targets for a given search were decoded after
+search finished, though the sandbox used in these experiments left files from other runs readable;
+this setup therefore does not guarantee strict test-data isolation. Before scoring, every predicted field
+is clamped to the reference trajectory range extended by one full range on each side, bounding the
+error of diverging rollouts. Table 2 summarizes the windowing and horizon settings across dataset
+families.
+The Well and constructed systems.
+The nine datasets from The Well (Ohana et al., 2024) retain
+their original spatial fields and sampling intervals. The three constructed systems follow the same
+array format on 128 × 128 spatial grids with 101 recorded time steps per trajectory (Appendix E).
+The evaluator supplies six input frames and draws training, validation, and test windows from each
+dataset’s source validation partition: eight windows per role normally, and four per role on Multi-
+Table 2 | Summary of dataset families, input window lengths, evaluator window counts, and terminal
+evaluation horizons.
+Dataset family
+Count
+Input frames
+Windows (train / val / test)
+Terminal horizon
+The Well (simulated)
+9
+6
+8 / 8 / 8 (4 on Euler, Rayleigh–Taylor)
+75–196 steps
+Constructed (non-canonical)
+3
+6
+8 / 8 / 8
+95 steps
+RealPDEBench (simulated)
+3
+4
+8 / 16 / 16 (up to availability)
+256 steps
+RealPDEBench (observational)
+3
+4
+8 / 16 / 16 (up to availability)
+256 steps
+ScalarFlow (observational)
+1
+6
+Whole recordings from val split
+144 steps
+Droplets (observational)
+1
+32
+8 / 8 / 72
+114 steps
+32
+
+===== PAGE 33/59 =====
+Programmatic Discovery of Physical Dynamics
+quadrant Euler and three-dimensional Rayleigh-Taylor to limit memory use. Windows from the same
+trajectory may enter more than one role, and because search draws 32-step windows while final
+scoring draws terminal-horizon windows separately, some test windows share frames with search
+windows. Forecast length is bounded by trajectory length (for example, 101 frames with six input
+frames allow at most 95 predicted steps); exact terminal horizons are listed in Table 3 through Table 5.
+RealPDEBench.
+The three simulated and three observational flow datasets use the release’s
+trajectory-identifier and start-time splits for training, validation, and test (Hu et al., 2026). Each
+input contains four consecutive frames. The evaluator samples eight training windows and up to 16
+validation and 16 test windows, with extended rollouts evaluated over 256 future steps. Velocity
+fields are scored as physical outputs; where supplied, an obstacle mask encodes geometry and is
+excluded from the error average. On Cylinder flow, Foil flow, and Fluid-structure interaction, the
+AutoSim search also receives the pressure field (and, on the first two, the obstacle mask), while
+baselines train on the two scored velocity components.
+ScalarFlow.
+We use processed smoke-plume images from the central camera of ScalarFlow (Eckert
+et al., 2019). The target is a single two-dimensional intensity field capturing plume appearance from
+one view, without the underlying three-dimensional velocity or density fields. Each recording provides
+150 frames at 1/60 s intervals, and the evaluator supplies six input frames. Images are cropped to the
+plume region, resized to 210 × 90 pixels, and scaled by the central-camera normalization constant
+4.4561429. The stored dataset holds 64 training, 20 validation, and 20 test recordings; the evaluator
+assigns whole recordings from the validation partition to its training, validation, and test roles.
+Droplets.
+We use the microscope recordings of Liu et al. (2024c), released under CC BY 4.0 (Liu
+et al., 2024b): bright-field video of self-propelled droplets of two oils, bromooctane and ethoxynon-
+afluorobutane, prepared together in one dish at three ratios of the nominal droplet diameters (0.6,
+1.0, and 2.0). We use 25 movies and exclude one export with a variable frame rate. Every movie
+is registered on an isotropic grid of 3.26 𝜇m per pixel (19 of the 25 exports are resampled from
+1920 × 1080 pixels), and every second frame is kept, which gives a time step of 4 s. The target is
+one grayscale intensity field, the raw camera value from 0 to 255, on a 512 × 512 crop of about
+1.67 mm; droplets enter and leave the crop through every edge, and the fluid and chemical fields
+that drive them are not observed. Each window holds 48 frames: 32 input frames and 16 target
+frames. A crop is kept when at least five droplets lie in its central 256 × 256 pixels at the last input
+frame and the median droplet has moved by at least half a nominal diameter over the input frames.
+Whole movies are assigned to the training, validation, and test splits (13, 6, and 6 movies, each split
+covering the three diameter ratios), which gives 312, 72, and 72 windows; the test windows start
+at frames 0, 48, 96, and 144 of each test movie, with three crops per start. The evaluator draws
+eight training and eight validation windows with a fixed seed and scores all 72 test windows; four
+scalar conditions, constant within a movie, describe the two nominal diameters and the dish-wide
+droplet counts. Search and the scores at 𝑡+4 and 𝑡+16 use these windows. For the longer horizons,
+each test window is extended within its movie with the same decoding, registration, and crop to 114
+predicted steps, the largest horizon that all 72 windows reach; the first 48 frames of every extended
+window equal the original window, and the training and validation windows keep their 16 target
+frames. Errors are computed on the full 512 × 512 crop.
+Solver source and web access.
+As noted in Section 3.2, searches on established simulations receive
+a dataset description, any available generating or related solver source, and web access. Empirical
+33
+
+===== PAGE 34/59 =====
+Programmatic Discovery of Physical Dynamics
+checks confirmed that withholding these materials does not eliminate prior knowledge: in seven
+of eight searches on Gray-Scott and Acoustic maze initialized without descriptions or solver source,
+agents identified the dataset and retrieved it online within three iterations. Similarly, the Acoustic
+discontinuous program audited in Appendix D came from a search whose initial knowledge base
+omitted the generator; the agent fetched the published generator from its public repository and
+adopted its boundary layout. Allowing web access and reference code also matches scientific practice,
+where researchers consult published models. The established datasets therefore measure whether
+AutoSim can translate available physical context into an accurate Julia simulator matched to observed
+trajectories, while the three constructed systems with withheld equations test discovery when the
+governing law is absent from both context and pretraining (Appendix E).
+C.2. Baseline configurations
+Each baseline is trained or searched separately per dataset, except DISCO, which uses joint pretraining
+across physical systems. Neural and symbolic baselines train on each dataset’s full training partition
+(5,175 to 957,120 windows on The Well; 312 windows of 48 frames on Droplets), with neural baselines
+selecting checkpoints on the validation partition; by contrast, AutoSim fits parameters on 4 or 8
+training windows. One-step predictors are rolled out autoregressively by appending each predicted
+frame and dropping the oldest input frame. On Droplets, the neural and SymTorch predictors read
+the last four of the 32 input frames.
+U-Net.
+The U-Net (Ronneberger et al., 2015) predicts the next frame from four consecutive input
+frames via a multiscale encoder–decoder with skip connections. We use an initial feature width of 32
+and train with Adam on squared prediction error under a cosine learning-rate schedule. The initial
+learning rate is 10−4 (10−3 on Fluid-structure interaction), with batch size 12 in two dimensions and
+4 in three dimensions. Training runs for up to 50 epochs of at most 200 batches each, with five-epoch
+early stopping and best-validation checkpointing. Fields are standardized using training statistics
+and restored to physical units before scoring.
+ConvNeXt U-Net.
+This architecture retains the four-stage encoder–decoder layout (two ConvNeXt
+blocks (Liu et al., 2022) per stage, one bottleneck block, initial width 42) and concatenates four input
+frames with any available constant spatial fields such as material-property maps. Training predicts
+the next frame using AdamW (weight decay 10−4, cosine schedule, initial learning rate 10−4, or 10−3
+on Fluid-structure interaction), with batch sizes 12 in two dimensions and 2 in three dimensions, and
+the same 50-epoch, 200-batch, and five-epoch early-stopping rules as U-Net.
+Fourier neural operator.
+FNO (Li et al., 2021) models spatial interactions via spectral convolutions,
+here retaining 16 Fourier modes per spatial axis and 64 hidden channels. It predicts one frame
+from four input frames under Adam, squared error, and a cosine schedule, starting at learning rate
+10−4 (10−2 on Fluid-structure interaction), with batch sizes 32 in two dimensions and 2 in three
+dimensions. Training is capped at 40 epochs (50 on the three simulated RealPDEBench datasets and
+Shear flow) of at most 200 batches, with the same five-epoch early-stopping rule. Because FNO is
+trained strictly for one-step prediction, long rollouts test repeated extrapolation beyond its training
+horizon.
+DISCO.
+DISCO (Morel et al., 2025) uses a neural network to infer dynamical-model parameters
+from an observed trajectory segment and integrates that model numerically. We jointly pretrain a
+34
+
+===== PAGE 35/59 =====
+Programmatic Discovery of Physical Dynamics
+shared model (hidden width 384, 12 blocks, six attention heads, patch width 16) on six datasets from
+The Well: Active matter, Multi-quadrant Euler, Gray-Scott, Rayleigh-Taylor, Shear flow, and Turbulent
+radiative layer. Joint training runs for 50 epochs with Adam (learning rate 10−4, weight decay 10−3,
+cosine schedule, batch size 8 with five-step gradient accumulation). For the acoustic, constructed,
+RealPDEBench, ScalarFlow, and Droplets datasets, dataset-specific components are adapted from this
+shared checkpoint.
+DISCO is pretrained on 16 input frames and evaluated with four input frames to match the other
+neural baselines. It consumes only dynamic fields, excluding acoustic material-property maps and
+passing RealPDEBench obstacle masks through unchanged. Its Rayleigh-Taylor pretraining runs at
+643 resolution while evaluation uses 1283 fields; for ScalarFlow, inputs are edge-padded to 224 × 96
+and predictions cropped back to 210 × 90 for scoring. On Droplets, fine-tuning runs at the native
+512 × 512 resolution with data parallelism over four GPUs (two windows per GPU, global batch 8),
+the recipe of the joint pretraining on Multi-quadrant Euler. These context and resolution choices
+reflect our benchmark protocol and differ from the original DISCO evaluation.
+PySR.
+PySR (Cranmer, 2023) searches for explicit symbolic update expressions using field values
+and per-dataset spatial-derivative features. One expression is fitted per output field using addition,
+subtraction, multiplication, division, negation, and squaring, with 15 populations, maximum expres-
+sion size 25, and complexity penalty 10−4. Across 200 iterations, each iteration samples three training
+trajectories and 300 spatial locations per trajectory while preserving populations across iterations.
+Default accuracy–complexity selection returns the final expressions, which are scored directly on test
+windows (using training data only during fitting and selection).
+SymTorch.
+SymTorch (Tan et al., 2026) trains a pointwise neural update and distills it into symbolic
+expressions. At each grid cell, a multilayer perceptron (hidden width 32, ReLU) maps four frames of
+local field values to the next step without explicit spatial-neighbor inputs. Training uses standardized
+fields, Adam (learning rate 10−3), batch sizes 4 in two dimensions and 2 in three dimensions, and
+loss summed over four autoregressive steps. After each epoch, PySR distills the network using
+arithmetic operations, sine, cosine, exponential, and squaring, and the final distilled expressions
+form the reported predictor. The standard configuration uses 20 epochs (50 for the earlier simulated
+RealPDEBench and Shear flow runs), at most 200 batches per epoch, and 20 distillation iterations per
+epoch.
+ShinkaEvolve.
+ShinkaEvolve (Lange et al., 2026) evolves Python update programs through language-
+model proposals and fitness-based selection. Each run receives a dataset description and initial
+program template and evolves over 80 generations with five populations and an archive of 20 programs,
+evaluating one candidate at a time. Candidate fitness is rollout RMSE over eight autoregressive steps
+on 100 sampled validation windows for The Well format and Droplets, and on the validation split for
+RealPDEBench. Evolution shows each candidate four input frames; the exported program receives
+the evaluator’s whole input window, which holds 32 frames on Droplets. The highest-fitness program
+is exported for shared extended-rollout scoring.
+D. Physics of three AutoSim programs
+This section reviews the numerical methods implemented by AutoSim-generated code for three
+datasets: Acoustic discontinuous (acoustic scattering across a discontinuous interface), Multi-
+quadrant Euler (compressible Euler flow from quadrant initial states), and Shear flow (incompressible
+35
+
+===== PAGE 36/59 =====
+Programmatic Discovery of Physical Dynamics
+shear flow with a passive tracer). A domain expert audited the generated source to assess whether
+each program implements a coherent physical and numerical solver. The three programs were drawn
+from AutoSim searches using GPT-5.6-sol through Codex.
+All three solvers discretize their governing partial differential equations on Cartesian grids with
+cell-centered values and face fluxes, relying on interface-reconstruction schemes to estimate face
+states from cell averages. Fig. 14 summarizes this discretization and establishes the notation used
+below.
+Statements about a program carry a code reference such as (acoustic_rhs!, L66–104), naming
+the function or type and line range; a reference without a name, such as (L9–11), cites top-level lines.
+Line numbers refer to the following audited Julia programs generated by AutoSim:
+• Acoustic discontinuous: programs/acoustic_discontinuous/autosim_program_v11.jl
+• Multi-quadrant Euler: programs/multi_quadrant_euler/autosim_program_v3.jl
+• Shear flow: programs/shear_flow/autosim_program_v11.jl
+D.1. Generated solution for Acoustic discontinuous
+The Acoustic discontinuous dataset of The Well (Ohana et al., 2024) simulates acoustic pressure waves
+in a two-dimensional domain split into two subdomains by a discontinuous interface, with smoothly
+varying density inside each subdomain. The governing system is the variable-coefficient acoustic
+equations for pressure and two velocity components; the density map and one to four high-pressure
+initial rings vary across trajectories. The generated program is a Julia finite-volume solver that
+reconstructs piecewise-linear states at cell faces, solves a linear Riemann problem at each face, and
+integrates the semidiscrete system with the Tsit5 Runge–Kutta method from DifferentialEquations.jl
+at a fixed time step (rollout, L451–477). The reviewed program is version 11 from the search tree
+in Fig. 13.
+10−2
+10−1
+1
+5
+10
+15
+20
+25
+Iteration
+validation RMSE
+1
+4
+11
+18
+23
+1 · 181 lines
+first-order
+finite volume
+4 · 281 lines
+physical grid
+scale corrected
+11 · 459 lines
+boundary closure
+selected simulation
+18 · 878 lines
+fourth-order faces
+rejected
+23 · 818 lines
+front clock rate
+widened
+Ground Truth
+Figure 13 | The AutoSim search that produced the Acoustic discontinuous solver reviewed in this
+section (program version 11).
+36
+
+===== PAGE 37/59 =====
+Programmatic Discovery of Physical Dynamics
+D.1.1. Grid, variables, and boundary conditions
+The solver discretizes the domain into 𝑛𝑥× 𝑛𝑦cells. Density 𝜌𝑖𝑗, bulk modulus 𝐾𝑖𝑗, and impedance 𝑍𝑖𝑗
+are stored as static fields, while the dynamic state holds pressure and horizontal and vertical velocity
+(rollout, L417–425):
+q𝑖𝑗(𝑡) = (︁
+𝑃𝑖𝑗(𝑡), 𝑢𝑖𝑗(𝑡), 𝑣𝑖𝑗(𝑡))︁
+.
+(3)
+The program imposes reflecting-wall boundary conditions at 𝑥= −1 and 𝑦= −1, and open boundary
+conditions at 𝑥= 1 and 𝑦= 1. This layout differs from the dataset’s written description (which lists
+reflecting walls on both 𝑥faces and open boundaries on both 𝑦faces) and matches the published
+generator source. Unlike the main-table Fugu-ultra searches (Section 4.1), this audited GPT-5.6-sol
+search began without the generator source in its initial knowledge base; the agent retrieved the
+published generator via web search (Appendix C.1). The solver introduces per-cell slope variables
+approximating Δ𝑥𝜕𝑥𝑃and Δ𝑦𝜕𝑦𝑃(and analogously for 𝑢and 𝑣), together with face, or “link,” variables
+on cell interfaces.
+(a) Cells and faces in two dimensions
+(b) From cell values to interface states
+𝑞𝑖−1,𝑗
+𝑞𝑖𝑗
+𝑞𝑖+1,𝑗
+𝑞𝑖,𝑗+1
+𝑞𝑖,𝑗−1
+Δ𝑥
+Δ𝑦
+𝑥
+𝑦
+cell-centred value
+𝑥-normal face
+𝑦-normal face
+𝑥
+𝑞
+𝑞𝑖−1,𝑗
+𝑞𝑖𝑗
+𝑞𝑖+1,𝑗
+𝑞𝐿
+𝑞𝑅
+𝑖−1
+𝑖
+𝑖+ 1
+𝑥𝑖−1/2
+incoming waves (acoustics)
+𝑞𝐿, 𝑞𝑅: interface state or numerical flux
+Figure 14 | Diagram depicting the Cartesian cell discretization (left) and cell-face interface recon-
+struction (right).
+At a reflecting wall (acoustic_rhs!, L179–186, 208–215), the solver evaluates
+𝑃∗≈𝑃𝑐−𝑍𝑢𝑐+ O(Δ𝑥),
+(4)
+where 𝑢𝑐denotes the velocity component normal to the wall in the adjacent cell (𝑢at 𝑥= −1 and 𝑣at
+𝑦= −1).
+D.1.2. Slope variables
+For an interior cell (𝑖, 𝑗), when the neighboring material properties match on both sides
+(acoustic_rhs!, L66–104),
+𝜌𝑖+1,𝑗= 𝜌𝑖𝑗= 𝜌𝑖−1,𝑗,
+𝐾𝑖+1,𝑗= 𝐾𝑖𝑗= 𝐾𝑖−1,𝑗,
+(5)
+the solver uses the centered slope
+Δ𝑥𝜕𝑥𝑃𝑖𝑗≈1
+2 (𝑃𝑖+1,𝑗−𝑃𝑖−1,𝑗).
+(6)
+37
+
+===== PAGE 38/59 =====
+Programmatic Discovery of Physical Dynamics
+When only the right neighbor shares the same material, it uses the one-sided forward difference
+Δ𝑥𝜕𝑥𝑃𝑖𝑗≈𝑃𝑖+1,𝑗−𝑃𝑖𝑗;
+(7)
+when only the left neighbor matches, it uses the backward difference
+Δ𝑥𝜕𝑥𝑃𝑖𝑗≈𝑃𝑖𝑗−𝑃𝑖−1,𝑗.
+(8)
+The same stencil rule computes Δ𝑥𝜕𝑥𝑢𝑖𝑗for 𝑖= 2, . . . , 𝑛𝑥−1 and all 𝑗, setting the slope to zero when
+neither neighbor matches. An analogous rule computes Δ𝑦𝜕𝑦𝑃𝑖𝑗and Δ𝑦𝜕𝑦𝑣𝑖𝑗(L106–144).
+At the lower and upper domain boundaries, whenever the adjacent interior cell shares the same
+material (acoustic_rhs!, L148–171), the solver sets
+Δ𝑦𝜕𝑦𝑃𝑖,1 ≈𝑃𝑖,2 −𝑃𝑖,1,
+Δ𝑦𝜕𝑦𝑃𝑖,𝑛𝑦≈𝑃𝑖,𝑛𝑦−𝑃𝑖,𝑛𝑦−1,
+(9)
+and applies the same one-sided difference to Δ𝑦𝜕𝑦𝑣.
+D.1.3. Link variables
+The solver treats each cell interface as a local discontinuity and applies linear wave analysis. Enforcing
+continuity of pressure and velocity in the star region, 𝑃∗
+𝐿= 𝑃∗
+𝑅= 𝑃∗and 𝑢∗
+𝐿= 𝑢∗
+𝑅= 𝑢∗, yields
+(acoustic_rhs!, L199–205)
+𝑢∗= 𝑍𝐿𝑢𝐿+ 𝑍𝑅𝑢𝑅+ 𝑃𝐿−𝑃𝑅
+𝑍𝐿+ 𝑍𝑅
+,
+(10)
+𝑃∗= 𝑍𝑅𝑃𝐿+ 𝑍𝐿𝑃𝑅+ 𝑍𝐿𝑍𝑅(𝑢𝐿−𝑢𝑅)
+𝑍𝐿+ 𝑍𝑅
+.
+(11)
+For the interface between cells (𝑖−1, 𝑗) and (𝑖, 𝑗), the program reconstructs left and right face states
+(acoustic_rhs!, L195–198):
+𝑃𝐿= 𝑃𝑖−1,𝑗+ 1
+2Δ𝑥𝜕𝑥𝑃𝑖−1,𝑗,
+𝑃𝑅= 𝑃𝑖𝑗−1
+2Δ𝑥𝜕𝑥𝑃𝑖𝑗,
+(12)
+and analogously for 𝑢. Horizontal link variables are evaluated for all 𝑗and 𝑖= 2, . . . , 𝑛𝑥, with an
+analogous vertical construction for all 𝑖and 𝑗= 2, . . . , 𝑛𝑦(L218–235). Boundary links at (1, 𝑗) and
+(𝑖, 1) apply the reflecting-wall condition directly without slope reconstruction.
+The link variables then form the semidiscrete time derivatives (acoustic_rhs!, L237–251), yielding
+a MUSCL-type piecewise-linear Godunov scheme that is second order in smooth regions (Toro,
+2009). An effective clock-rate parameter scales Δ𝑡to match the observed second-order update
+(estimate_clock_rate, L276–344); it is estimated from each rollout’s input frames, bounded
+within 1.5% of unity, and reduced validation RMSE by about 1% when introduced during search.
+D.2. Generated solution for Multi-quadrant Euler
+The Multi-quadrant Euler dataset of The Well (Ohana et al., 2024) simulates a compressible inviscid
+gas initialized from piecewise-constant quadrant states in a square domain with open boundaries,
+generating shocks, rarefaction waves, and contact discontinuities. The governing equations are the
+two-dimensional compressible Euler equations for density, energy, pressure, and momentum; the
+initial quadrant states and adiabatic index 𝛾vary across trajectories. We examine version 3 from
+the search in Fig. 15. The generated program is a standalone Julia finite-volume solver combining
+38
+
+===== PAGE 39/59 =====
+Programmatic Discovery of Physical Dynamics
+10−1
+1
+5
+10
+15
+20
+25
+Iteration
+validation RMSE
+1
+2
+3
+10
+23
+1 · 132 lines
+frozen-velocity
+transport
+2 · 458 lines
+MUSCL-HLLE Euler
+fluxes added
+3 · 580 lines
+HLLC contacts,
+selected simulation
+10 · 1042 lines
+open-face pressure
+reset, rejected
+23 · 1980 lines
+fine-grid emission
+sharpened
+Ground Truth
+Figure 15 | The AutoSim search that produced the Multi-quadrant Euler solver reviewed in this
+section (program version 3).
+piecewise-linear reconstruction under the monotonized-central limiter, HLLC and HLL numerical
+fluxes, and two-stage SSP-RK2 time stepping (rollout, L600–629). It advances on a grid coarsened
+by block averaging to at most 128 cells per axis and interpolates each output frame back to the data
+grid (rollout, L590–591; _emit_frame!, L551–559).
+The dynamical variables are density 𝜌𝑖𝑗, pressure 𝑃𝑖𝑗, and velocity components 𝑢𝑖𝑗and 𝑣𝑖𝑗. The solver
+expresses the Euler equations in terms of the conserved state (_coarsen_last_frame, L519–522):
+U𝑖𝑗= (︁
+𝜌𝑖𝑗, (𝜌𝑢)𝑖𝑗, (𝜌𝑣)𝑖𝑗, 𝐸𝑖𝑗
+)︁
+,
+(13)
+where 𝐸is the total energy per unit volume. Letting 𝑞denote any component of U and F(U), G(U)
+denote horizontal and vertical fluxes, the solver imposes open boundaries on all four sides
+(_spatial_rhs!, L414–419, 436–441) and solves a local nonlinear Riemann problem at each cell
+face (Toro, 2009).
+Face states at 𝑖± 1
+2 are reconstructed using the monotonized-central (MC) limiter with half-cell
+extrapolation (_x_reconstruction, L389–397). For three successive cell values 𝑞−, 𝑞0, and 𝑞+, the
+solver forms (_mc_slope, L167–177)
+Δ−= 𝑞0 −𝑞−,
+Δ+ = 𝑞+ −𝑞0,
+(14)
+and computes the limited slope
+𝑠=
+⎧⎪⎪⎨
+⎪⎪⎩
+0,
+Δ−Δ+ < 0,
+sgn(Δ−) min
+(︂
+2|Δ−|, 2|Δ+|, 1
+2|Δ−+ Δ+|
+)︂
+,
+otherwise,
+(15)
+giving
+𝑞𝑖+1/2 = 𝑞𝑖+ 1
+2𝑠𝑖,
+𝑞𝑖−1/2 = 𝑞𝑖−1
+2𝑠𝑖,
+(16)
+which is second order where the solution is smooth.
+39
+
+===== PAGE 40/59 =====
+Programmatic Discovery of Physical Dynamics
+The solver treats the 𝑥and 𝑦directions independently and evaluates HLLC fluxes (Toro, 2009)
+(_hllc_x, L205–295), falling back to HLL whenever a reconstructed face state is unphysical
+(_hlle_combine, L181–203). The semidiscrete spatial operator is (_spatial_rhs!, L457–461)
+𝐿(U)𝑖𝑗= −F𝑖+1/2,𝑗−F𝑖−1/2,𝑗
+Δ𝑥
+−G𝑖,𝑗+1/2 −G𝑖,𝑗−1/2
+Δ𝑦
+.
+(17)
+Conserved
+variables
+are
+advanced
+with
+the
+second-order
+two-stage
+SSP-RK2
+integrator
+(rollout, L609–623):
+U(1) = U𝑛+ Δ𝑡𝐿(U𝑛),
+(18)
+U𝑛+1 = 1
+2U𝑛+ 1
+2
+(︂
+U(1) + Δ𝑡𝐿(U(1))
+)︂
+.
+(19)
+D.3. Generated solution for Shear flow
+The Shear flow dataset of The Well (Ohana et al., 2024) simulates two-dimensional periodic incom-
+pressible shear flow with adjacent fluid layers moving at different velocities. The governing equations
+couple incompressible Navier–Stokes flow to an advection–diffusion equation for a passive tracer;
+stored fields are tracer, pressure, and velocity, while the Reynolds number, Schmidt number, and
+initial shear profile vary across trajectories. We inspect version 11 from the search in Fig. 16. The
+Julia program advances velocity and pressure with the external solver WaterLily.jl (Weymouth and
+Font, 2025) and updates the passive tracer via Strang splitting of spectral diffusion (FFTW) and
+BFECC semi-Lagrangian advection (rollout, L282–307).
+10−2
+10−1
+1
+5
+10
+15
+20
+25
+Iteration
+validation RMSE
+1
+2
+6
+10
+11
+1 · 32 lines
+carries the last
+observed frame
+2 · 146 lines
+Fourier diffusion,
+advected tracer
+6 · 281 lines
+WaterLily velocity
+solve added
+10 · 181 lines
+spectral velocity
+solve, rejected
+11 · 314 lines
+Strang splitting
+selected simulation
+Ground Truth
+Figure 16 | The AutoSim search that produced the Shear flow solver reviewed in this section (program
+version 11).
+D.3.1. Coupled velocity and tracer systems
+The dynamical variables are velocity u = (𝑢, 𝑣) and passive-tracer concentration 𝑠, governed by
+𝜕u
+𝜕𝑡= −u · ∇u + 𝜈∇2u −∇𝑃,
+𝜕𝑠
+𝜕𝑡+ u · ∇𝑠= 𝐷∇2𝑠,
+(20)
+40
+
+===== PAGE 41/59 =====
+Programmatic Discovery of Physical Dynamics
+where 𝜈is kinematic viscosity, 𝐷is tracer diffusivity, and pressure 𝑃enforces ∇· u = 0. Velocity drives
+tracer transport, while the tracer has no feedback onto velocity.
+Because the dataset stores 𝑢, 𝑣, and 𝑃at cell centers (𝑖, 𝑗), the program interpolates velocities to cell
+faces before invoking WaterLily.jl (Weymouth and Font, 2025) (_make_waterlily_flow, L131–
+170):
+𝑢𝑖−1/2,𝑗=
+𝑢𝑖𝑗+ 𝑢𝑖−1,𝑗
+2
+,
+𝑣𝑖,𝑗−1/2 =
+𝑣𝑖𝑗+ 𝑣𝑖,𝑗−1
+2
+.
+(21)
+WaterLily.jl enforces periodic boundary conditions and advances velocity and pressure by Δ𝑡, after
+which face velocities are averaged back to cell centers (_extract_waterlily!, L188–203):
+𝑢𝑖𝑗=
+𝑢𝑖−1/2,𝑗+ 𝑢𝑖+1/2,𝑗
+2
+,
+𝑣𝑖𝑗=
+𝑣𝑖,𝑗−1/2 + 𝑣𝑖,𝑗+1/2
+2
+.
+(22)
+The tracer is then advanced over Δ𝑡by applying advection A(Δ𝑡) and diffusion D(Δ𝑡) through
+second-order Strang splitting (rollout, L291–295):
+𝑠𝑛+1 ≈D(Δ𝑡/2) A(Δ𝑡) D(Δ𝑡/2) 𝑠𝑛.
+(23)
+D.3.2. Diffusion
+The solver expands the tracer field in Fourier modes (_squared_wavenumbers, L101–114),
+𝑠(𝑥, 𝑦, 𝑡) =
+∑︁
+𝑚,𝑛
+ˆ︁𝑠𝑚𝑛(𝑡)𝑒i(𝑘𝑥,𝑚𝑥+𝑘𝑦,𝑛𝑦),
+𝑘𝑥,𝑚= 2𝜋𝑚
+𝐿𝑥
+,
+𝑘𝑦,𝑛= 2𝜋𝑛
+𝐿𝑦
+,
+(24)
+where 𝐿𝑥and 𝐿𝑦are the physical domain dimensions, and applies exact spectral diffusion
+(_diffuse_periodic!, L116–124):
+D(Δ𝑡)𝑠= F −1 [︂
+𝑒−𝐷Δ𝑡|k|2F (𝑠)
+]︂
+,
+(25)
+with F denoting the two-dimensional Fourier transform.
+D.3.3. Advection and BFECC
+To advect the tracer, the solver forms the temporal midpoint velocity (rollout, L286–287),
+u = u𝑛+ u𝑛+1
+2
+,
+(26)
+and locates the departure point x𝑑for each grid location x𝑖𝑗by midpoint characteristic tracing
+(_advect_tracer!, L45–62):
+x𝑚= x𝑖𝑗−Δ𝑡
+2 u(x𝑖𝑗),
+(27)
+x𝑑= x𝑖𝑗−Δ𝑡u(x𝑚).
+(28)
+Because plain semi-Lagrangian interpolation 𝑠(x𝑖𝑗, 𝑡+ Δ𝑡) = 𝑠(x𝑑, 𝑡) introduces numerical diffu-
+sion, the solver applies Back and Forth Error Compensation and Correction (BFECC) (Dupont
+and Liu, 2003). Writing Tℎfor semi-Lagrangian interpolation over step ℎ, the corrected update
+is (_advect_tracer_bfecc!, L91–99)
+A(Δ𝑡)𝑠= TΔ𝑡
+[︃
+𝑠+ 1
+2 (𝑠−T−Δ𝑡TΔ𝑡𝑠)
+]︃
+.
+(29)
+Finally, the program clamps tracer values to prevent overshoots and adds a uniform offset to conserve
+mean concentration (rollout, L297–298).
+41
+
+===== PAGE 42/59 =====
+Programmatic Discovery of Physical Dynamics
+D.4. Assessment of the inspected solvers
+Each audited program implements a recognizable numerical solver for its target system: a MUSCL-
+type finite-volume acoustic solver with material-aware slopes and reflecting/open boundaries, a
+shock-capturing HLLC/HLL compressible Euler solver with MC limiting and SSP-RK2 integration,
+and a WaterLily.jl incompressible-flow solver coupled to Strang-split spectral diffusion and BFECC
+tracer advection. Linking executable lines directly to governing equations and discretization choices
+confirms that the observed rollout accuracy reflects coherent numerical modeling. This audit does
+not prove equivalence to the original data generators or guarantee accuracy and stability outside the
+evaluated regimes.
+These accounts were obtained through manual code inspection after search completed; numerical
+scores alone do not supply this interpretation, and AutoSim does not automatically generate a
+verified mathematical summary of its output. Pairing each candidate with an automated account
+of its governing equations, boundary conditions, and numerical scheme tied to source lines would
+simplify human review while keeping execution and expert verification as the final checks.
+E. Non-canonical physical processes
+These three constructed datasets test whether AutoSim can revise familiar physical models when
+standard equations fail to explain observations (Section 4.2). Each system alters a specific relation
+between spatial patterns and their temporal evolution, and both the generating equations and source
+programs were withheld from AutoSim. Agents received the observed fields together with a written
+description specifying the grid, sampling interval, periodicity, first-order Markovian dynamics, and
+the per-trajectory disclosed parameter identified below. The description also provided qualitative
+cues about the observed behavior, such as which length scales grow or decay and, for Non-Euclidean
+transport, a direction-dependent response. Subsections below define the three hidden generators,
+and Appendix E.4 analyzes the twelve programs selected across searches.
+All three systems evolve on a periodic two-dimensional domain in which patterns leaving one boundary
+re-enter on the opposite side. Their transport terms are expressed through spatial Fourier modes,
+where wavevector 𝒌specifies a mode’s direction and spatial frequency (larger |𝒌| corresponds to
+shorter wavelengths) and a hat denotes Fourier amplitude. The Laplacian Δ measures local curvature,
+so ordinary diffusion damps a mode at a rate proportional to |𝒌|2; each constructed system departs
+from that quadratic law.
+E.1. Fractional dispersion
+Fractional dispersion alters how damping and oscillation frequency scale with pattern wavelength.
+The state is a complex field 𝐴(𝑥, 𝑦, 𝑡) whose real and imaginary parts are the two observed channels,
+encoding local oscillation amplitude and phase (with i2 = −1). The field evolves according to
+𝜕𝑡𝐴= 𝐴−(1 + i𝑐3)|𝐴|2𝐴−(1 + i𝑐1)(−Δ)𝛼/2𝐴,
+𝛼= 1.4,
+𝑐1 = 1.5.
+(30)
+The linear term drives growth of small-amplitude oscillations, the cubic term saturates amplitude and
+shifts phase, and the final term couples spatial locations through its Fourier-space action:
+
+(−Δ)𝛼/2𝐴(𝒌) = |𝒌|𝛼ˆ︁𝐴(𝒌).
+(31)
+Setting 𝛼= 2 recovers the standard complex Ginzburg–Landau equation with squared-wavenumber
+coupling. Here 𝛼= 1.4 modifies the relative damping and phase speed across spatial scales, while
+42
+
+===== PAGE 43/59 =====
+Programmatic Discovery of Physical Dynamics
+10−1
+1
+5
+10
+15
+Iteration
+validation RMSE
+1
+2
+4
+8
+11
+1 · 195 lines
+phase rotation only,
+no spatial coupling
+2 · 461 lines
+adds a standard
+Ginzburg-Landau
+4 · 543 lines
+adds a fourth-order
+dispersion term
+8 · 804 lines
+shape calibrated
+to match data
+11 · 823 lines
+dispersion refined,
+selected version
+conventional physics
+data match
+Ground Truth
+Figure 17 | AutoSim program search on Fractional dispersion, whose hidden generator is a complex
+Ginzburg–Landau equation with a fractional-order spatial operator. AutoSim identifies the Ginzburg–
+Landau family by iteration 2 and tests a fourth-order dispersion branch at iteration 4. Through
+iteration 7, candidates use standard integer-order operators. At iteration 8, AutoSim replaces
+fixed dispersion with a fitted spectral operator, lowering validation RMSE and guiding subsequent
+refinements.
+𝑐1 sets the dispersive imaginary part. The coefficient 𝑐3 ∈[−0.25, 0.10] varies across trajectories
+and is disclosed; 𝛼and 𝑐1 are hidden, requiring the search to infer the wavelength dependence from
+observations.
+E.2. Regularized transport
+Regularized transport pairs local reactions between two concentrations, 𝑢and 𝑣, with an unstable-to-
+stable transport rule. Ordinary diffusion smooths concentration peaks; here the leading transport
+term for 𝑢has the opposite sign and amplifies broad variations, while a fourth-order term damps
+fine-scale structure to keep the system well-posed. The two observed fields obey
+𝜕𝑡𝑢= 𝑎−(1 + 𝑏)𝑢+ 𝑐𝑓𝑅(𝑢, 𝑣) + 𝑑𝑢(−Δ)𝑢−𝜅Δ2𝑢,
+(32)
+𝜕𝑡𝑣= 𝑐𝑔𝑏𝑢−𝑅(𝑢, 𝑣) + 𝑑𝑣Δ𝑣,
+𝑅(𝑢, 𝑣) =
+𝑢2𝑣
+1 + 𝑞𝑢2 ,
+(33)
+with (𝑎, 𝑑𝑢, 𝜅, 𝑑𝑣, 𝑞, 𝑐𝑓, 𝑐𝑔) = (1, 3.5, 6, 0.6, 0.5, 1.6, 0.625). The saturating reaction 𝑅(𝑢, 𝑣) couples
+local growth of 𝑢to depletion of 𝑣, bounded by the denominator 1 + 𝑞𝑢2. The parameter 𝑏∈[4.2, 4.9]
+varies across trajectories and is disclosed; all fixed coefficients and equation forms are hidden.
+In Fourier space, transport contributes to the growth rate of a mode of 𝑢as
+𝑑𝑢|𝒌|2 −𝜅|𝒌|4.
+(34)
+The positive quadratic term dominates at long wavelengths and the negative fourth-order term
+dominates at short wavelengths, allowing intermediate-scale patterns to grow even when spatially
+uniform oscillations decay.
+43
+
+===== PAGE 44/59 =====
+Programmatic Discovery of Physical Dynamics
+This separates the system sharply from a conventional two-species reaction–diffusion model. Let
+𝐽be the Jacobian of the local reaction rates and 𝐷the diagonal matrix of non-negative diffusion
+coefficients. For an oscillatory pair of linear modes in a conventional model, the growth rate is
+Re 𝜆(𝒌) = 1
+2
+(︁tr 𝐽−|𝒌|2 tr 𝐷)︁
+,
+(35)
+which decreases monotonically with |𝒌|. The constructed system instead exhibits a decaying uni-
+form oscillation alongside a growing oscillatory mode at nonzero spatial frequency, a combination
+unattainable under non-negative Fickian diffusion.
+E.3. Non-Euclidean transport
+Non-Euclidean transport alters the angular geometry of spatial transport. Under ordinary diffusion,
+contours of constant decay rate in wavevector space are circles (isotropic) or ellipses (anisotropic).
+Here we prescribe a non-quadratic contour shape that cannot be matched by rotating coordinates or
+fitting a constant diffusion tensor.
+Three observed concentrations, 𝑢, 𝑣, and 𝑤, evolve through coupled reactions in which 𝑢drives
+production of 𝑤, 𝑤suppresses 𝑢, and 𝑢and 𝑣interact through the saturating term 𝑅:
+𝜕𝑡𝑢= 𝑎−(1 + 𝑏)𝑢+ 𝑐𝑓𝑅(𝑢, 𝑣) −𝑒𝑤𝑤+ 𝑑𝑢Δ𝑤𝑢,
+(36)
+𝜕𝑡𝑣= 𝑐𝑔𝑏𝑢−𝑅(𝑢, 𝑣) + 𝑑𝑣Δ𝑤𝑣,
+(37)
+𝜕𝑡𝑤= 𝑔𝑤𝑢−ℎ𝑤+ 𝑑𝑤Δ𝑤𝑤,
+𝑅(𝑢, 𝑣) =
+𝑢2𝑣
+1 + 𝑞𝑢2 .
+(38)
+The operator Δ𝑤denotes the modified transport operator (the subscript indexes the operator and
+does not denote differentiation with respect to 𝑤), defined in Fourier space for any field 𝑓by
+ˆ︃
+Δ𝑤𝑓(𝒌) = −|𝒌|2
+𝑤ˆ︁𝑓(𝒌),
+|𝒌|𝑤= (|𝒌·𝒆1|𝑝+ |𝒌·𝒆2|𝑝)1/𝑝.
+(39)
+The orthonormal axes 𝒆1 and 𝒆2 are rotated by 𝜃𝑤= 0.5535 radians relative to the grid, with
+exponent 𝑝= 2.8, transport coefficients (𝑑𝑢, 𝑑𝑣, 𝑑𝑤) = (2, 4, 150), and fixed reaction parameters
+(𝑎, 𝑞, ℎ, 𝑐𝑓, 𝑐𝑔, 𝑒𝑤, 𝑔𝑤) = (1, 0.1, 0.35, 1.6, 0.625, 0.2, 5). Only the trajectory parameter 𝑏∈[1.80, 2.01]
+is disclosed.
+At 𝑝= 2, equal-decay contours of |𝒌|2
+𝑤are circles, and any constant anisotropic diffusion tensor yields
+ellipses. At 𝑝= 2.8, the contours are rotated superellipses with rounded square-like geometry that no
+quadratic form or linear coordinate transformation can reproduce exactly.
+E.4. Programs selected on the constructed systems
+We inspected all twelve programs reported in Table 5 (four per dataset) and measured each program’s
+linear response. After running its fit() step, each program was advanced one step from a test
+window perturbed by a small-amplitude Fourier mode, and its response at that mode was compared
+against the hidden generator. These effective exponents and transport strengths characterize the final
+selected programs and do not identify which diagnostics guided the agent during search.
+On Fractional dispersion, all four programs include linear growth, cubic saturation, and the cubic
+frequency shift using the disclosed 𝑐3; none raises |𝒌| to a non-integer power directly. The program
+selected in the search of Fig. 17 approximates the fractional operator with a fitted rational function of
+|𝒌|2, −𝐷|𝒌|2 + 𝐶|𝒌|4/(𝜅2 + |𝒌|2) with complex coefficients. Across the growing band |𝒌| ≤1, its linear
+response matches the generator within 2.2% (implying an effective exponent of 1.39), reverting to
+44
+
+===== PAGE 45/59 =====
+Programmatic Discovery of Physical Dynamics
+ordinary diffusion at shorter wavelengths. A second program uses a rational function of the lattice
+Laplacian with an effective exponent of 1.72 over the growing band, while the remaining two retain
+ordinary |𝒌|2 coupling.
+On Regularized transport, two of the four programs recover anti-diffusion and fourth-order damping
+in 𝑢with the generator’s signs, attaining 52 to 78% of its |𝒌|2 coefficient and matching its least-damped
+wavelength; the other two include no transport at the pattern scale and extrapolate directly from
+observed frames. None of the four recovers the saturating reaction 𝑅(𝑢, 𝑣).
+On Non-Euclidean transport, all four programs combine fitted polynomial reactions with isotropic,
+elliptic, or fourth-order transport. None reproduces the four-fold angular geometry of |𝒌|2
+𝑤, and their
+transport rates reach at most 79% of the generator’s rate for 𝑢and 3% for 𝑤.
+F. Supplementary results
+F.1. AutoSim search histories
+Fig. 18 shows the program search trees produced by AutoSim across all 20 datasets. Each node
+represents an admitted program version and each directed edge links a version to its modified parent:
+chains show sequential refinement of one formulation, while branches show the search returning
+to an earlier candidate to pursue a different modeling or numerical direction. The highlighted final
+selection (Appendix A.1) need not be the last program created, because later executable revisions can
+increase validation error. Comparing parent and child versions exposes whether a gain came from
+revising the physical equations, changing the numerical scheme, or updating parameter fitting.
+Across datasets, the searches generate markedly different tree shapes, from deep linear refinements
+to wide multi-branch explorations. Because parent selection integrates source code, multi-field error
+curves, and prior analyses (Section 3.1), coding agents adapt branching behavior to each problem’s
+error profile.
+F.2. Physical analysis of the RealPDEBench observations
+The main comparison in Section 4.3 evaluates predictions pointwise. For wake-shedding fluid flows
+such as RealPDEBench, pointwise error alone is incomplete: a trajectory whose vortices drift slightly
+out of phase incurs a large pointwise error, whereas a damped prediction that stops moving near
+the time-averaged flow can obtain a low pointwise error. Indeed, the static persistence baseline
+approaches the lowest terminal vRMSE on two of these datasets (Table 5). We therefore evaluate
+flow statistics alongside pointwise accuracy on Cylinder flow observations, Foil flow observations,
+and Fluid-structure observations to test whether predicted wakes continue to fluctuate at realistic
+strength.
+Metrics.
+Ranked comparisons use two metric families. The pointwise family compares predicted
+and measured fields at matching positions and times:
+• vRMSE at prediction steps 32 and 256, as defined in Section 3.
+• Correlation duration, the fraction of the rollout over which spatial correlation stays at or above
+0.8 (Section 3).
+• fRMSE, the RealPDEBench error of the space–time Fourier spectrum over the rollout (Hu et al.,
+2026).
+45
+
+===== PAGE 46/59 =====
+Programmatic Discovery of Physical Dynamics
+Acoustic discontinuous
+Acoustic inclusions
+Acoustic maze
+Active matter
+Multi-quadrant Euler
+Gray-Scott
+Rayleigh-Taylor
+Shear flow
+Turbulent radiative layer
+Cylinder flow
+Foil flow
+Fluid-structure interaction
+Fractional dispersion
+Non-Euclidean transport
+Regularized transport
+Cylinder flow observations
+Foil flow observations
+Fluid-structure observations
+ScalarFlow
+Droplets
+0.00
+0.25
+0.50
+0.75
+1.00
+normalized validation vRMSE
+Figure 18 | Program search trees across all 20 datasets. Stars mark the candidate selected for reporting
+under the validation-error and eligibility rules in Appendix A.1.
+46
+
+===== PAGE 47/59 =====
+Programmatic Discovery of Physical Dynamics
+Pointwise metrics
+1
+2
+3
+4
+5
+6
+7
+8
+CD 1.52
+1.25  DISCO
+2.29  ShinkaEvolve
+2.98  AutoSim
+3.65  SymTorch
+U-Net  5.78
+CNext U-Net  6.36
+PySR  6.79
+FNO  6.90
+Statistics metrics
+1
+2
+3
+4
+5
+6
+7
+8
+CD 1.52
+1.23  DISCO
+2.23  AutoSim
+4.06  ShinkaEvolve
+4.41  SymTorch
+U-Net  5.04
+CNext U-Net  5.93
+PySR  5.96
+FNO  7.15
+Figure 19 | Mean ranks of the eight methods on the three RealPDEBench observation datasets for
+pointwise and statistics metrics. Rank 1 is closest to measurement; horizontal bars join methods
+separated by less than the critical difference (CD) over 48 test initial conditions. AutoSim groups
+with ShinkaEvolve and SymTorch behind DISCO on pointwise metrics, and groups with DISCO on
+statistics metrics. Friedman test: 𝜒2 = 280.8 (pointwise) and 221.6 (statistics), 7 degrees of freedom,
+48 initial conditions as blocks.
+The statistics family compares dynamical flow properties without requiring exact phase alignment at
+every instant:
+• FE, the RealPDEBench error of the temporal spectrum of the spatially summed field.
+• KE, the RealPDEBench error of pixel-wise fluctuation kinetic energy.
+• MVPE, the RealPDEBench error of time-averaged velocity at wake probe positions behind the
+body.
+• 𝐾, the ratio of predicted to measured wake fluctuation kinetic energy, computed over both the
+full rollout and its final quarter (steps 193 to 256). A value of 1 matches the measurement;
+values near 0 indicate a wake that has stopped fluctuating.
+Outside the two ranked families, we also report temporal change, the ratio of predicted to measured
+mean step-to-step change over the final quarter of the rollout (values near 0 indicate a frozen field).
+For 𝐾and temporal change, distance from measurement is reported as | log10 | of the ratio, so 0 is an
+exact match and 1 represents a tenfold discrepancy in either direction.
+Procedure.
+All metrics are evaluated on 256-step rollouts from the 16 test initial conditions of
+each dataset (48 initial conditions in total). For each method, initial condition, and metric, we
+take the median across repetitions, rank methods per initial condition and metric (rank 1 closest to
+measurement), average ranks within each family, and re-rank per initial condition. Diverging rollouts
+rank last on every metric. Mean ranks are compared using a Friedman test followed by the Nemenyi
+critical difference at 𝛼= 0.05.
+Results.
+Fig. 19 shows that the two families reorder the methods. DISCO achieves the best mean
+rank in both families (1.25 pointwise, 1.23 statistics). On pointwise metrics, ShinkaEvolve ranks
+second (2.29) and AutoSim third (2.98); on statistics metrics they swap places, with AutoSim
+second (2.23, within the critical difference of DISCO) while ShinkaEvolve drops to 4.06 alongside
+SymTorch and U-Net. The 48 initial conditions come from 44 distinct recordings; blocking by recording
+preserves these groupings (𝜒2 = 257.5 and 205.7, critical difference 1.58). Within any single dataset,
+16 initial conditions do not separate DISCO from AutoSim in either family.
+Fig. 20 illustrates this trade-off on cylinder flow. On Cylinder flow observations, ShinkaEvolve and
+SymTorch attain the lowest step-256 vRMSE, close to persistence, because their wakes nearly stop
+moving by the final quarter: ShinkaEvolve’s median temporal change falls to 1.4% of measurement on
+47
+
+===== PAGE 48/59 =====
+Programmatic Discovery of Physical Dynamics
+0.2
+0.5
+1
+Cylinder flow
+vRMSE
+t+32
+0.5
+1
+2
+vRMSE
+t+256
+0.5
+1
+2
+fRMSE
+/ persistence
+0
+1
+2
+3
+≥4
+K, full window
+|log10 K|
+0
+1
+2
+3
+≥4
+K, last quarter
+|log10 K|
+0
+1
+2
+3
+≥4
+temporal change
+last quarter, |log10  ratio|
+0.3
+0.5
+0.7
+1
+Cylinder flow
+observations
+1
+2
+0.2
+0.5
+1
+2
+0
+1
+2
+3
+≥4
+0
+1
+2
+3
+≥4
+0
+1
+2
+3
+≥4
+AutoSim
+ShinkaEvolve
+SymTorch
+DISCO
+AutoSim
+ShinkaEvolve
+SymTorch
+DISCO
+persistence
+paired simulation
+median
+Figure 20 | Distance to data for AutoSim, ShinkaEvolve, SymTorch, and DISCO on Cylinder flow
+(top) and Cylinder flow observations (bottom) across pointwise and flow-statistics metrics. Lower is
+closer to data in every panel. On observations, ShinkaEvolve and SymTorch achieve the lowest vRMSE
+at step 256 while losing most wake fluctuation energy by the final quarter. Long-horizon vRMSE
+alone does not guarantee physical flow motion, motivating multi-metric evaluation in AutoSim.
+Cylinder flow observations, 0.6% on Foil flow observations, and 0.4% on Fluid-structure observations.
+Holding near the mean field keeps pointwise error small without sustaining vortex shedding. In
+contrast, AutoSim and DISCO preserve wake fluctuations over the full rollout, with final-quarter
+median temporal change of 40%, 16%, and 15% of measurement for AutoSim and 49%, 37%, and
+73% for DISCO. On Cylinder flow observations, both methods match full-rollout wake fluctuation
+energy more closely than the paired RealPDEBench simulation.
+F.3. Comparison results
+Table 3 through Table 5 report correlation duration and vRMSE across horizons for all 20 datasets
+and eight methods, complementing the autoregressive rollout curves in Fig. 4. Median vRMSE for
+AutoSim beats persistence on 16, 15, 17, and 13 of the 20 datasets at 𝑡+4, 𝑡+16, 𝑡+32, and the
+terminal horizon, respectively.
+48
+
+===== PAGE 49/59 =====
+Programmatic Discovery of Physical Dynamics
+Table 3 | Correlation duration at or above 𝜏= 0.8 and vRMSE at 𝑡+4, 𝑡+16, 𝑡+32, and the terminal
+prediction horizon per dataset across all methods. Correlation duration is the fraction of each dataset’s
+rollout horizon over which spatial correlation remains at or above 0.8; higher is better. Persistence
+is an unranked control; the best learned value in each row is bold. Terminal horizons 𝑡+max are
+96 steps for Acoustic discontinuous and Acoustic inclusions, 196 for Acoustic maze, 75 for Active
+matter, 180 for Gray-Scott, 113 for Rayleigh-Taylor, and 190 for Shear flow. A dash indicates that all
+repetitions diverged or terminated before that step. Appendix C.1 describes how diverging rollouts
+are clamped before scoring.
+programmatic regr.
+symbolic regr.
+neural
+control
+AutoSim ShinkaEvolve SymTorch
+PySR
+DISCO
+FNO
+CNext U-Net U-Net Persistence
+Acoustic discontinuous
+corr. dur. ↑
+1.000
+0.190
+0.021
+0.000
+0.038
+0.046
+0.448
+0.040
+0.017
+vRMSE 𝑡+4 ↓
+1.71e-07
+0.194
+0.921
+1.4
+0.659
+1.05
+0.121
+1.31
+1.08
+vRMSE 𝑡+16 ↓
+4.68e-07
+0.512
+1.02
+16.6
+1.32
+2.98
+0.315
+1.91
+1.39
+vRMSE 𝑡+32 ↓
+8.82e-07
+0.906
+1.05
+27.1
+1.55
+5.07
+0.546
+1.74
+1.51
+vRMSE 𝑡+max ↓
+2.6e-06
+21
+1.12
+–
+4.18
+19.1
+1.82
+1.82
+1.86
+Acoustic inclusions
+corr. dur. ↑
+0.551
+0.118
+0.013
+0.004
+0.039
+0.005
+0.000
+0.000
+0.018
+vRMSE 𝑡+4 ↓
+0.176
+0.24
+1.25
+1.21
+0.706
+0.988
+1
+1.23
+1.05
+vRMSE 𝑡+16 ↓
+0.516
+0.848
+4.08
+16.4
+1.37
+1.11
+1.11
+1.22
+1.38
+vRMSE 𝑡+32 ↓
+0.717
+1.12
+13.1
+27.4
+1.64
+1.18
+1.18
+1.25
+1.49
+vRMSE 𝑡+max ↓
+0.934
+1.34
+55.3
+47.1
+14.6
+1.61
+1.35
+1.5
+1.97
+Acoustic maze
+corr. dur. ↑
+0.729
+0.000
+0.000
+0.000
+0.000
+0.004
+0.047
+0.007
+0.000
+vRMSE 𝑡+4 ↓
+0.115
+0.985
+0.992
+2.56
+0.72
+1.01
+0.414
+1.39
+1.55
+vRMSE 𝑡+16 ↓
+0.195
+1.01
+1
+29.1
+1.76
+3.49
+1.06
+3.44
+1.49
+vRMSE 𝑡+32 ↓
+0.253
+1.02
+1
+27.2
+23.7
+7.2
+3.99
+3.91
+1.55
+vRMSE 𝑡+max ↓
+0.902
+1
+1
+–
+–
+80.7
+8.19
+5.24
+1.76
+Active matter
+corr. dur. ↑
+0.115
+0.043
+0.035
+0.000
+0.043
+0.052
+0.065
+0.042
+0.038
+vRMSE 𝑡+4 ↓
+0.464
+0.929
+0.926
+2.67
+0.972
+0.81
+0.558
+1.09
+1.05
+vRMSE 𝑡+16 ↓
+1.12
+1.51
+0.999
+4.58
+1.66
+1.73
+1.53
+1.67
+1.63
+vRMSE 𝑡+32 ↓
+1.41
+1.78
+0.979
+–
+2.13
+1.82
+1.69
+1.62
+1.87
+vRMSE 𝑡+max ↓
+1.4
+2
+2.57
+–
+5.14
+1.94
+1.82
+1.79
+2.43
+Gray-Scott
+corr. dur. ↑
+1.000
+1.000
+0.080
+0.311
+0.242
+0.072
+0.176
+0.031
+0.629
+vRMSE 𝑡+4 ↓
+0.000324
+0.00134
+0.127
+0.106
+0.0806
+0.18
+0.0594
+0.547
+0.0984
+vRMSE 𝑡+16 ↓
+0.000369
+0.00129
+0.645
+0.343
+0.344
+1.71
+0.407
+1.81
+0.309
+vRMSE 𝑡+32 ↓
+0.000424
+0.0013
+1.47
+0.581
+0.821
+1.56
+0.754
+2
+0.455
+vRMSE 𝑡+max ↓0.000486
+0.00131
+2.09
+1.29
+4.79
+2.25
+1.61
+1.78
+0.772
+Rayleigh-Taylor
+corr. dur. ↑
+0.265
+0.217
+0.115
+0.177
+0.146
+0.000
+0.000
+0.000
+0.186
+vRMSE 𝑡+4 ↓
+0.0496
+0.0412
+0.291
+0.0511 0.0385
+11.5
+2.82
+19.1
+0.051
+vRMSE 𝑡+16 ↓
+0.312
+0.342
+1.36
+0.415
+0.357
+35.5
+41.2
+39.8
+0.415
+vRMSE 𝑡+32 ↓
+0.729
+0.793
+1
+0.812
+0.833
+12.9
+25.1
+9.32
+0.812
+vRMSE 𝑡+max ↓
+1.25
+1.24
+1.68
+1.24
+13.1
+4.63
+5.65
+2.49
+1.24
+Shear flow
+corr. dur. ↑
+0.802
+0.826
+0.492
+0.000
+0.123
+0.104
+0.061
+0.016
+0.491
+vRMSE 𝑡+4 ↓
+0.00327
+0.00261
+0.358
+0.415
+0.31
+0.184
+0.223
+1.17
+0.384
+vRMSE 𝑡+16 ↓
+0.0103
+0.0118
+0.788
+4.26
+0.688
+1.15
+1.51
+3.6
+0.776
+vRMSE 𝑡+32 ↓
+0.0281
+0.0278
+1.37
+6.41
+1.35
+4.6
+5.03
+5.63
+1.25
+vRMSE 𝑡+max ↓
+0.832
+0.694
+1.78
+0.795
+7.37
+4.54
+3.52
+3.56
+0.891
+49
+
+===== PAGE 50/59 =====
+Programmatic Discovery of Physical Dynamics
+Table 4 | Correlation duration and vRMSE for the 5 established simulation datasets not included in
+Table 3. Columns, definitions, bolding, and notes follow Table 3. Terminal horizons are 90 steps for
+Turbulent radiative layer and 95 for Multi-quadrant Euler.
+programmatic regr.
+symbolic regr.
+neural
+control
+AutoSim ShinkaEvolve SymTorch PySR
+DISCO
+FNO
+CNext U-Net U-Net Persistence
+Turbulent radiative layer
+corr. dur. ↑
+0.001
+0.019
+0.004
+0.000
+0.017
+0.019
+0.024
+0.001
+0.001
+vRMSE 𝑡+4 ↓
+0.942
+0.596
+0.719
+11.3
+0.717
+0.492
+0.56
+6.25
+0.782
+vRMSE 𝑡+16 ↓
+1.02
+1.24
+0.923
+2.68
+3.51
+0.769
+1.06
+3.16
+0.938
+vRMSE 𝑡+32 ↓
+1.16
+6.64
+1.44
+–
+15.1
+1.3
+1.3
+3.23
+1.15
+vRMSE 𝑡+max ↓
+1.14
+14.4
+1
+–
+21
+5.23
+2.65
+2.46
+1.15
+Multi-quadrant Euler
+corr. dur. ↑
+1.000
+0.068
+0.029
+0.029
+0.068
+0.071
+0.045
+0.008
+0.037
+vRMSE 𝑡+4 ↓
+0.00557
+0.481
+0.642
+0.87
+0.466
+0.429
+0.591
+1.47
+0.627
+vRMSE 𝑡+16 ↓
+0.0312
+0.959
+1.07
+1.67
+1.02
+1.23
+1.27
+1.67
+1.17
+vRMSE 𝑡+32 ↓
+0.0595
+1.24
+1.33
+2.72
+1.44
+2.47
+2.15
+2.02
+1.54
+vRMSE 𝑡+max ↓
+0.218
+2.83
+2.64
+9.96
+7.58
+14.7
+11.2
+6.42
+4.19
+Cylinder flow
+corr. dur. ↑
+0.090
+0.117
+0.069
+0.000
+0.114
+0.199
+0.111
+0.030
+0.073
+vRMSE 𝑡+4 ↓
+0.137
+0.0315
+0.0767
+0.117
+0.135
+0.0499
+0.0392
+0.8
+0.177
+vRMSE 𝑡+16 ↓
+0.493
+0.362
+0.532
+0.457
+0.497
+0.177
+0.263
+2.33
+0.617
+vRMSE 𝑡+32 ↓
+0.83
+0.831
+1.18
+1.2
+0.846
+0.49
+1.03
+3.01
+1.02
+vRMSE 𝑡+256 ↓
+1.11
+1.21
+4.13
+–
+1.54
+6.21
+4.62
+3.1
+1.05
+Foil flow
+corr. dur. ↑
+0.660
+0.238
+0.833
+0.000
+0.447
+0.063
+0.050
+0.011
+0.976
+vRMSE 𝑡+4 ↓
+0.0616
+0.0827
+0.155
+0.15
+0.0547
+0.385
+0.142
+1.86
+0.173
+vRMSE 𝑡+16 ↓
+0.26
+0.381
+0.476
+0.478
+0.161
+2.04
+1.44
+4.47
+0.428
+vRMSE 𝑡+32 ↓
+0.451
+0.595
+0.652
+0.763
+0.253
+5.13
+4.43
+4.61
+0.518
+vRMSE 𝑡+256 ↓
+0.801
+0.695
+1.01
+–
+13.8
+12.3
+7.44
+4.12
+0.459
+Fluid-structure interaction
+corr. dur. ↑
+0.118
+0.221
+0.070
+0.124
+0.381
+0.114
+0.147
+0.021
+0.128
+vRMSE 𝑡+4 ↓
+0.103
+0.0291
+0.0765
+0.114 0.0297 0.0751
+0.0361
+0.685
+0.131
+vRMSE 𝑡+16 ↓
+0.443
+0.199
+0.365
+0.388
+0.106
+0.519
+0.199
+2.22
+0.431
+vRMSE 𝑡+32 ↓
+0.687
+0.414
+0.634
+0.645
+0.197
+1.3
+0.55
+2.82
+0.69
+vRMSE 𝑡+256 ↓
+1.57
+3.73
+1.16
+4.53
+8.11
+3.49
+3.99
+2.97
+1.32
+50
+
+===== PAGE 51/59 =====
+Programmatic Discovery of Physical Dynamics
+Table 5 | Correlation duration and vRMSE for the three constructed and five observational datasets.
+Columns, definitions, bolding, and notes follow Table 3. Terminal horizons are 95 steps for the three
+constructed systems, 144 for ScalarFlow, and 114 for Droplets.
+programmatic regr.
+symbolic regr.
+neural
+control
+AutoSim ShinkaEvolve SymTorch
+PySR
+DISCO
+FNO
+CNext U-Net U-Net Persistence
+Fractional dispersion
+corr. dur. ↑
+0.773
+0.399
+0.233
+0.000
+0.304
+0.187
+0.529
+0.104
+0.230
+vRMSE 𝑡+4 ↓
+0.0262
+0.00756
+0.143
+0.0739
+0.13
+0.0961
+0.019
+0.244
+0.157
+vRMSE 𝑡+16 ↓
+0.0941
+0.0529
+0.518
+0.993
+0.509
+0.67
+0.123
+1.36
+0.555
+vRMSE 𝑡+32 ↓
+0.224
+0.412
+0.868
+–
+0.944
+2.24
+0.351
+1.58
+0.921
+vRMSE 𝑡+max ↓
+0.859
+1.77
+3.01
+–
+1.79
+2.01
+1.16
+1.48
+1.37
+Regularized transport
+corr. dur. ↑
+0.688
+0.279
+0.259
+0.000
+0.914
+0.412
+0.393
+0.257
+0.155
+vRMSE 𝑡+4 ↓
+0.0339
+0.0117
+0.118
+0.0716 0.0335 0.0553
+0.0369
+0.207
+0.172
+vRMSE 𝑡+16 ↓
+0.156
+0.507
+0.452
+0.296
+0.127
+0.269
+0.201
+0.594
+0.655
+vRMSE 𝑡+32 ↓
+0.36
+2.3
+0.859
+0.607
+0.253
+0.903
+0.537
+1.05
+1.18
+vRMSE 𝑡+max ↓
+0.962
+5.61
+1.85
+1.3
+0.772
+4.26
+1.06
+1.93
+1.84
+Non-Euclidean transport
+corr. dur. ↑
+0.312
+0.279
+0.205
+0.000
+0.738
+0.347
+0.178
+0.089
+0.138
+vRMSE 𝑡+4 ↓
+0.0956
+0.0211
+0.0784
+0.083
+0.0464 0.0505
+0.0512
+0.279
+0.19
+vRMSE 𝑡+16 ↓
+0.32
+0.318
+0.616
+0.348
+0.172
+0.234
+0.618
+1.28
+0.655
+vRMSE 𝑡+32 ↓
+0.761
+2.33
+1.37
+0.745
+0.357
+0.686
+3.33
+2.19
+1.03
+vRMSE 𝑡+max ↓
+1.88
+5.81
+2.6
+–
+1.19
+2.01
+3.18
+2.06
+1.54
+Cylinder flow observations
+corr. dur. ↑
+0.130
+0.191
+0.109
+0.093
+0.272
+0.063
+0.051
+0.006
+0.101
+vRMSE 𝑡+4 ↓
+0.378
+0.154
+0.164
+0.167
+0.137
+0.309
+0.157
+3.14
+0.184
+vRMSE 𝑡+16 ↓
+0.582
+0.386
+0.51
+0.471
+0.351
+1.47
+1.19
+3.35
+0.523
+vRMSE 𝑡+32 ↓
+0.78
+0.58
+0.783
+0.75
+0.522
+4.07
+4.17
+3.08
+0.768
+vRMSE 𝑡+256 ↓
+1.27
+0.933
+0.975
+12.5
+1.27
+6.25
+3.82
+2.37
+0.884
+Foil flow observations
+corr. dur. ↑
+0.023
+0.043
+0.034
+0.048
+0.110
+0.024
+0.012
+0.001
+0.036
+vRMSE 𝑡+4 ↓
+0.699
+0.279
+0.406
+0.272
+0.2
+0.802
+1.1
+9.35
+0.309
+vRMSE 𝑡+16 ↓
+1.06
+0.668
+1.16
+0.691
+0.46
+2.96
+4.28
+12.1
+0.739
+vRMSE 𝑡+32 ↓
+1.17
+0.818
+1.34
+1.03
+0.65
+11.3
+9.06
+9.37
+0.818
+vRMSE 𝑡+256 ↓
+1.63
+0.808
+5.04
+12.6
+1.32
+14.6
+18.1
+8.06
+0.808
+Fluid-structure observations
+corr. dur. ↑
+0.240
+0.252
+0.215
+0.301
+0.587
+0.111
+0.092
+0.020
+0.219
+vRMSE 𝑡+4 ↓
+0.124
+0.052
+0.0946
+0.0711 0.0591 0.0978
+0.0817
+0.469
+0.0821
+vRMSE 𝑡+16 ↓
+0.35
+0.208
+0.282
+0.227
+0.177
+0.514
+0.421
+1.56
+0.273
+vRMSE 𝑡+32 ↓
+0.435
+0.411
+0.443
+0.366
+0.281
+1.55
+1.34
+1.59
+0.443
+vRMSE 𝑡+256 ↓
+1.1
+1.31
+1.03
+2.15
+0.952
+5.02
+3.44
+1.78
+1.18
+ScalarFlow
+corr. dur. ↑
+0.051
+0.190
+0.026
+0.021
+0.062
+0.095
+0.139
+0.014
+0.021
+vRMSE 𝑡+4 ↓
+0.427
+0.261
+0.6
+0.692
+0.366
+0.214
+0.201
+1.13
+0.639
+vRMSE 𝑡+16 ↓
+0.776
+0.564
+0.919
+2.44
+0.765
+0.817
+0.583
+1.99
+0.919
+vRMSE 𝑡+32 ↓
+0.884
+0.691
+0.98
+3.37
+1.13
+1.52
+0.792
+1.62
+0.978
+vRMSE 𝑡+max ↓
+1.05
+0.964
+1.15
+6.23
+5.59
+5.51
+1.84
+1.26
+1.15
+Droplets
+corr. dur. ↑
+0.028
+0.058
+0.013
+0.012
+0.015
+0.013
+0.024
+0.022
+0.013
+vRMSE 𝑡+4 ↓
+0.649
+0.564
+0.89
+0.911
+0.919
+0.916
+0.696
+0.859
+0.989
+vRMSE 𝑡+16 ↓
+0.908
+0.896
+1.21
+1.2
+1.25
+2.33
+1.23
+1.61
+1.34
+vRMSE 𝑡+32 ↓
+0.986
+1.09
+1.35
+2.78
+1.33
+2.51
+1.52
+1.6
+1.48
+vRMSE 𝑡+max ↓
+1.1
+1.28
+1.82
+10.9
+2.29
+3.77
+2.63
+2.27
+1.94
+51
+
+===== PAGE 52/59 =====
+Programmatic Discovery of Physical Dynamics
+G. Interview study design
+This appendix documents the formative interviews reported in Section 4.4. We used the COREQ
+checklist (Tong et al., 2007) to organize the reporting of recruitment, interviews, and analysis.
+G.1. Research team and reflexivity
+Dennis G. Wilson and Stefania Druga conducted the interviews, separately or together. Both worked
+on AutoSim. The invitation and interview materials described the study as an effort to understand
+current modeling practice and what would make AI-assisted simulation credible and useful. Some
+participants were already professional contacts, and prior exposure to AutoSim varied. Interviewers’
+involvement in the project and these prior relationships may have influenced what participants chose
+to emphasize. The synthesis retains skeptical responses and differences in preferences alongside
+positive feedback. Appendix G.5 describes the AI-assisted coding procedure.
+G.2. Recruitment and participants
+The team sought researchers whose work involved computational modeling, simulation, or related
+scientific workflows. Recruitment included direct email invitations through the team’s professional
+contacts. The interviews covered the physical and environmental sciences, the life sciences, and cross-
+disciplinary scientific workflows. We present broad domain groupings to limit the risk of identifying
+individuals.
+Across nine coded interviews held from 30 September to 9 November 2026, 13 distinct experts
+participated. We verified attendance by cross-checking email correspondence, calendar invitations,
+and meeting records. One additional consultation fell outside the formal study and was excluded from
+the coded corpus. Invitation and non-participation totals, compensation, and participant demographics
+were not recorded uniformly across sessions.
+G.3. Interview protocol
+Six interviews involved one expert each. Of the three group interviews, one involved two experts
+and two involved three experts each. One expert attended both an individual and a group interview,
+accounting for 14 attendances by 13 people. The corpus contains 10 transcript documents because
+one group interview has two transcript versions. We treated those versions as a single interview and
+attributed passages with merged speakers to the group when individual attribution was uncertain.
+Semi-structured discussions took place in English. The records include remote sessions on Google
+Meet and a group session with both in-person and remote participation. Eight of the nine interviews
+have a single comparable transcript duration (one two-segment record is excluded); these durations
+range from 34 to 84 minutes, with a median of 54 minutes, rounded to the nearest minute.
+The guide asked researchers about (1) their current modeling workflow and its bottlenecks, (2) their
+use and verification of AI tools, (3) questions and data they might bring to AutoSim, (4) the artifacts
+and evidence they would need before using a result, and (5) where they would want to provide
+input, inspect progress, or intervene. Depending on the discussion and prior exposure, materials
+included slides, recorded examples, and a browser demonstration. Participants could discuss their
+own applications and data needs at a general level. Demonstrations varied in content and format.
+The study used machine-generated transcripts, and coding covered the full transcript corpus.
+52
+
+===== PAGE 53/59 =====
+Programmatic Discovery of Physical Dynamics
+G.4. Ethics and consent
+Salus IRB determined the study exempt from IRB review under 45 CFR 46.104(d)(2)(ii) and
+(d)(3)(i)(B) (Salus Number 26700, 24 August 2026). Participant labels were pseudonymized in the
+coding records. The manuscript reports themes and attributes transcript quotes by broad research
+domain rather than individual speaker. The recordings and full transcripts remain private. Partici-
+pants consented to recording and transcription before each session and reviewed the quoted excerpts
+included in this manuscript. See Appendix G.3 for transcription and Appendix G.5 for the use of AI in
+analysis.
+G.5. Coding procedure
+We coded excerpts in Taguette. A highlight could cover part of a turn or several related statements,
+and a passage could receive multiple codes. In one primary coding pass, the research team used
+OpenAI Codex to help apply structured codes and consolidate the coded excerpts. The pass retained
+earlier annotations and added codes for distinctions missing from the original labels. Some machine-
+generated transcripts merged speakers within a turn. Passages with uncertain attribution contributed
+at the level of the interview record. Independent double-coding and formal reconciliation were
+not performed. Document-level code counts reflect multi-code highlights across the ten transcript
+documents, including both transcript versions of one group interview.
+G.6. Analysis
+We compared excerpts within and across interview records, grouped related codes into design themes,
+and examined cases that qualified a recurring pattern. We treated group interviews as single records
+and combined evidence from the two versions of the same discussion. We used the interview record
+as the unit of synthesis and report themes descriptively. The corpus was bounded by the available
+interviews. Saturation was unassessed.
+Five themes informed the design implications in Table 6: separating mechanism from fit, explaining
+scientific changes, supporting independent reconstruction, making steering and history optional, and
+automating sweeps while leaving scientific judgment to researchers. AI-assisted analysis supported
+theme extraction from the Taguette annotations and codebook, and the research team checked
+supporting passages against the export. Researchers differed in whether a visual match was sufficient,
+what evidence they needed to use a model, and how much exploratory history they wanted to inspect.
+Requests involving unpublished data inform the follow-up studies in Section 5.
+These findings describe researchers’ needs and expectations within this corpus. Performance in the
+proposed tasks, adoption, and differences between scientific fields require separate evidence. The
+interview procedure is described above. Illustrative quotes appear in Table 1.
+Four practical needs cut across the five themes in Table 1. Workflow fit was coded in 9 of 10 transcript
+documents. Trust calibration and researcher verification were each coded in 6, change attribution in
+7, and inspecting failed runs in 5. Supporting passages linked portability to exportable code, scrutiny
+to the stakes of a decision, and isolated ablations to uncertain baselines under sparse observations.
+Some researchers wanted to revisit failed branches for unexpected behavior; others preferred to start
+with the selected model. These counts describe documents bearing each code. The ten documents
+include two versions of one interview, and a document can contribute to several codes. Table 6
+gives the design implications. Table 7 distinguishes what the original AutoSim UI (Fig. 21) and the
+updated interactive viewer (Fig. 22) support from work still proposed. Table 8 gives the 47 structured
+codebook entries, including parent categories.
+53
+
+===== PAGE 54/59 =====
+Programmatic Discovery of Physical Dynamics
+Table 6 | Themes from the formative expert interviews and proposed design implications. Codes are
+representative of supporting passages.
+Theme
+Code
+Definition
+Design implication
+Separate
+mechanism from
+fit
+Mechanistic
+plausibility
+Judging whether model
+terms or structure make
+scientific sense alongside fit.
+Model explanation
+Mapping a version’s
+equations and numerics to
+code.
+Show equations and assumptions
+beside fit metrics. Report plausibility
+separately and state whether the task
+calls for prediction or explanation.
+Explain scientific
+changes
+Change attribution
+Identifying what changed
+between versions and its
+effect.
+Code readability
+Assessing how much
+generated code a reviewer
+must read.
+Name the changed mechanism, term,
+or boundary condition. Link to code
+and a matched comparison; note
+whether the effect was isolated.
+Support
+independent
+reconstruction
+Held-out tests
+Testing on independent data
+or experiments unused in
+fitting.
+Researcher
+verification
+Re-deriving, rerunning, or
+reviewing a model before
+accepting it.
+Reference data
+Assessing the source and
+independence of data used
+for validation.
+Keep held-out tests separate from
+fitting and steering. Export
+equations, fitted values, units, initial
+and boundary conditions, and solver
+settings so researchers can rebuild or
+rerun the model.
+Make steering
+and history
+optional
+Run guidance
+Steering during or after a
+run and choosing when to
+check in.
+Failed runs
+Accessing failed versions
+and the reasons they failed.
+Level of abstraction
+Choosing model complexity,
+simplifying terms, or
+selecting primitives.
+Lead with the selected result. Make
+checkpoints, simplification decisions,
+and failed branches available on
+demand; save changed assumptions
+as a new run.
+Automate sweeps,
+retain scientific
+judgment
+Division of labor
+Dividing work between the
+researcher and AI.
+Use case
+Identifying a concrete use
+for AutoSim in the
+researcher’s work.
+Let researchers set the question,
+allowed search space, and success
+criteria. Automate the sweep and
+leave room for interpretation and a
+next test.
+54
+
+===== PAGE 55/59 =====
+Programmatic Discovery of Physical Dynamics
+Table 7 | Coverage of the five interview themes in the original AutoSim UI and the updated interactive
+viewer. The final column identifies proposed extensions.
+Theme
+Original AutoSim UI
+Interactive viewer
+Proposed work
+Separate
+mechanism from
+fit
+Shows validation RMSE,
+per-field errors and spectral
+diagnostics alongside source
+code.
+Displays each model term as
+a separate equation card
+beside fit metrics, and maps
+each term directly to its
+lines of code.
+Structured mechanistic
+plausibility checks and
+independent verification of
+generated summaries.
+Explain scientific
+changes
+Shows a selected version, its
+parent and a code diff.
+Compares more than two
+versions on one
+synchronized playback
+slider, diffs any pair of
+versions, and isolates the
+code lines for each term.
+Isolate changes to individual
+mechanisms or boundary
+rules through automated
+ablations.
+Support
+independent
+reconstruction
+Exposes source code, rollout
+playback and validation
+diagnostics.
+Exposes one-click LaTeX
+equation export, local
+program paths, and
+per-version rollout and
+diagnostic comparisons.
+Test whether a second lab
+can reconstruct a model and
+check it against fresh
+observations.
+Make steering
+and history
+optional
+Lets researchers select
+versions in the search tree.
+Leads with the selected
+version while keeping the
+search tree, earlier branches,
+and run framing accessible
+on demand.
+Add optional mid-run
+checkpoints, callbacks, and
+branching from revised
+assumptions.
+Automate sweeps,
+retain scientific
+judgment
+Reports the outcome of a
+completed search.
+Summarizes search
+outcomes and lets
+researchers compare
+candidate versions across
+metrics, rollouts, and
+equations to guide follow-up
+checks.
+Support researcher-specified
+search bounds and approved
+model families up front.
+55
+
+===== PAGE 56/59 =====
+Programmatic Discovery of Physical Dynamics
+a   Inspecting a selected simulation
+b   Comparing a revision with its parent
+Figure 21 | Two archived views of the AutoSim browser interface on shear flow. a, Selecting a
+simulation exposes its position in the search tree and its diagnostics. b, A later viewer shows the
+selected simulation (22) beside its parent (17) on the same validation trajectory. This second viewer
+was used in the expert interviews to demonstrate AutoSim.
+56
+
+===== PAGE 57/59 =====
+Programmatic Discovery of Physical Dynamics
+Viewer shown in the interviews
+Current viewer
+a Compare several versions
+parent only
+two separate players
+select more than two
+versions for comparison
+Change attribution
+one slider for all versions
+synchronized visual
+comparison
+b Find the change in the code
+diff against the parent only
+diff against any version
+Change attribution
+c Read each term as an equation
+equations inside the evaluation text
+copy the equations
+Researcher verification
+one card per term,
+with its equation
+Mechanistic plausibility
+d Trace each term to its code
+the whole program (1652 lines)
+program path
+Researcher verification
+each term beside its code
+Model explanation
+only the lines of each term
+Code readability
+Figure 22 | From the viewer shown in the interviews to the current AutoSim viewer. Both
+columns show the same Shear flow search (22 versions) with version 22 selected and its parent,
+version 17; the current viewer adds version 1. Blue boxes mark the interview viewer. Red boxes
+mark changes made after the interviews, with the interview code (Table 1) or recurring request they
+answer in italics. a, Compare several versions with one playback slider. b, Diff the code against any
+version. c, Read each term of the model as an equation. d, Trace each term to its lines of code. The
+equations and mappings were generated after the run with autosim analyze. The current viewer
+was built after the interviews and awaits participant evaluation.
+57
+
+===== PAGE 58/59 =====
+Programmatic Discovery of Physical Dynamics
+Table 8 | Structured interview codebook. The six families include parent categories and their subcate-
+gories.
+Code
+Definition
+Domain
+The participant’s own research practice, independent of AutoSim
+Practice
+How they model and analyze today: change-run-inspect loop,
+sweeps, qualitative comparison, databases, publication habits
+Practice / tooling
+Languages, libraries, compute, run times, data volumes
+Problem example
+A concrete problem, dataset, or experiment that could be an
+AutoSim case
+Challenge
+Difficulties today: ground truth, sparse data, parameter explosion,
+cost, literature overload, cross-discipline explanation, validation
+disputes
+Evaluation
+How the scientific domain judges a model today
+Evaluation / qualitative
+Visual inspection and pattern-level judgments
+Evaluation / quantitative
+Metrics, residuals, statistics, wanting a number
+Evaluation / reference data
+Status of observations, in situ, satellite, reanalysis, or simulation as
+truth; independence of validation data
+Evaluation / prior knowledge
+Checks against known physics, established models, previous papers
+Trust
+Conditions for relying on a model from an automated system and
+general validation
+Known equations
+Must know the equations and assumptions inside; no black box
+Mechanistic plausibility
+Judging whether a model is acceptable based on the scientific
+meaning of its structure or terms, alongside how well it fits the data
+Held-out tests
+Must pass tests, independent data, or new experiments it was not fit
+on
+Researcher verification
+Participant re-derives, re-runs, questions, or reviews before accepting
+Comparison with established
+Comparison with established models, previous papers, SOTA, or
+candidate models
+Interpretability
+Understanding what a generated model contains and how it changed
+Model explanation
+One version explained: equations and numerics mapped to code,
+where to tweak, confidence
+Change attribution
+What changed between versions and its effect: readable diffs, credit
+assignment, ablations
+Level of abstraction
+Model complexity versus human capacity; simplifying terms;
+choosing primitives
+Failed runs
+Access to failed versions and why they failed
+Code readability
+Code volume versus who reads it; review burden
+Interaction
+How participants set up, steer, and receive results
+Setup / data
+Data they would provide: type, format, volume, sparsity, raw versus
+preprocessed
+Setup / data access
+Data readiness and availability for sharing, who may use the data
+and for what purpose, and when it may be made public
+Setup / prior knowledge
+Existing models, code, papers, equations, or text given as a starting
+point
+Setup / model scope
+Which mechanisms, equation families, assumptions, or first
+principles the search should allow, require, or exclude
+Setup / evaluation spec
+Metrics, penalties, tests, targets, and toggles specified up front
+Run guidance
+Steering during or after a run; check-in cadence; perspectives after N
+iterations
+Output form
+Preferred representation of results
+Output form / text
+Text summaries and descriptions
+Output form / timeseries
+Time series or trajectories as the primary view
+Output form / visual
+Images, videos, error maps, diff views, tables and plots across
+versions
+58
+
+===== PAGE 59/59 =====
+Programmatic Discovery of Physical Dynamics
+Code (continued)
+Definition
+Output form / mathematical
+Requests to see a model’s equations, fitted parameter values, or other
+mathematical artifacts as part of the result
+Workflow fit
+Exportable code, languages, compute, notebooks versus web,
+collaboration
+AI
+Experience with and stance toward AI tools
+Current use
+Which AI tools they use now and for what
+Trust calibration
+How much they trust AI output and when they check
+Limitations
+Observed limitations of current models
+Division of labor
+Split of work between human and AI; human in the loop
+Opportunity
+Envisioned value, applications, reactions
+Use case
+A specific way they would use AutoSim on their problem
+Hypothesis
+A hypothesis they hold or would test with the system
+Discovery
+Surprise, novelty, out-of-distribution results
+Literature integration
+Literature turned into model variants, with attribution
+Community fit
+Which communities would adopt it and what convinces them
+Reaction
+In vivo evaluative words about AutoSim
+H. Author contributions
+D.W. developed the AutoSim software, conducted the experiments, wrote the main text of the article,
+and created the figures. R.L. advised on AutoSim development, experimental setup, and the article’s
+text and figures. A.K. provided expert analysis of generated programs and contributed to the article
+text. S.D. directed the development of AutoSim, experiments, and article writing, wrote the expert
+study text, and contributed to the AutoSim software, article text, and figure design. All authors
+reviewed the manuscript.
+59

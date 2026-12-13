@@ -1,0 +1,83 @@
+SESSION_MODE=SESSION_2_ABLATIONS_WEAK | OFFLINE_CPU=False | SMOKE=False | DEVICE=cuda | MICRO_BS=8 (accum=4)
+DATA_DIR=/content/v2_5_out/processed_q1 | OUT_DIR=/content/c1_2_outputs
+  GPU 0: NVIDIA L4 (23.7 GB VRAM)
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+C1.2.1 Model & Uniform Synchronized DualViewEmailDataset ready | vocab=250004
+C1.2.1 Calibration, Tong95, Effective Flip, Paired Gold HT & Training Loop ready.
+[5-Role Disjoint Verified] tr=36,769 | vd=6,023 | vc=11,971 | vc2=6,827 | te=18,575
+[transformers] Token indices sequence length is longer than the specified maximum sequence length for this model (632 > 512). Running this sequence through the model will result in indexing errors
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 6611.95it/s]
+[transformers] [1mXLMRobertaModel LOAD REPORT[0m from: xlm-roberta-base
+Key                       | Status     |  | 
+--------------------------+------------+--+-
+lm_head.bias              | UNEXPECTED |  | 
+lm_head.layer_norm.bias   | UNEXPECTED |  | 
+lm_head.dense.bias        | UNEXPECTED |  | 
+lm_head.layer_norm.weight | UNEXPECTED |  | 
+lm_head.dense.weight      | UNEXPECTED |  | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+[transformers] The new embeddings will be initialized from a multivariate normal distribution that has old embeddings' mean and covariance. As described in this article: https://nlp.stanford.edu/~johnhew/vocab-expansion.html. To disable this, use `mean_resizing=False`
+/usr/local/lib/python3.13/dist-packages/transformers/modeling_utils.py:3204: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+[ALL 8 C1.2.1 UNIT TESTS PASS] x_num_2_diff=4.77e-07 | branches=['phishfuzzer_orig_id_peer', 'real_masked_pair', 'synthetic_urldrop_span_mask'] | sat299_fp=0 | tong95_299=0 | gold_delta=0.0 | neural=True
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 6683.64it/s]
+[transformers] [1mXLMRobertaModel LOAD REPORT[0m from: xlm-roberta-base
+Key                       | Status     |  | 
+--------------------------+------------+--+-
+lm_head.bias              | UNEXPECTED |  | 
+lm_head.layer_norm.bias   | UNEXPECTED |  | 
+lm_head.dense.bias        | UNEXPECTED |  | 
+lm_head.layer_norm.weight | UNEXPECTED |  | 
+lm_head.dense.weight      | UNEXPECTED |  | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+/usr/local/lib/python3.13/dist-packages/transformers/modeling_utils.py:3204: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+
+=== Training [M1_TextOnly_CE] | train=36,769 | val_dev=6,023 | val_cal=11,971 | tab=False | dual=False | target_steps=3447 ===
+[transformers] `use_cache=True` is incompatible with gradient checkpointing. Setting `use_cache=False`.
+  Epoch 1 (665.6s) | opt_steps=1149 | loss=0.2271 | sel=0.9735 | 3.0ms
+  Epoch 2 (668.4s) | opt_steps=2298 | loss=0.1566 | sel=0.9661 | 3.0ms
+  Epoch 3 (668.8s) | opt_steps=3447 | loss=0.1396 | sel=0.9744 | 3.0ms
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 6555.45it/s]
+[transformers] [1mXLMRobertaModel LOAD REPORT[0m from: xlm-roberta-base
+Key                       | Status     |  | 
+--------------------------+------------+--+-
+lm_head.bias              | UNEXPECTED |  | 
+lm_head.layer_norm.bias   | UNEXPECTED |  | 
+lm_head.dense.bias        | UNEXPECTED |  | 
+lm_head.layer_norm.weight | UNEXPECTED |  | 
+lm_head.dense.weight      | UNEXPECTED |  | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+/usr/local/lib/python3.13/dist-packages/transformers/modeling_utils.py:3204: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+
+=== Training [M2_TextTab_SingleView_CE] | train=36,769 | val_dev=6,023 | val_cal=11,971 | tab=True | dual=False | target_steps=3447 ===
+  Epoch 1 (676.6s) | opt_steps=1149 | loss=0.2334 | sel=0.9736 | 3.07ms
+  Epoch 2 (673.7s) | opt_steps=2298 | loss=0.1564 | sel=0.9733 | 3.01ms
+  Epoch 3 (672.5s) | opt_steps=3447 | loss=0.1393 | sel=0.9739 | 3.01ms
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 6462.17it/s]
+[transformers] [1mXLMRobertaModel LOAD REPORT[0m from: xlm-roberta-base
+Key                       | Status     |  | 
+--------------------------+------------+--+-
+lm_head.bias              | UNEXPECTED |  | 
+lm_head.layer_norm.bias   | UNEXPECTED |  | 
+lm_head.dense.bias        | UNEXPECTED |  | 
+lm_head.layer_norm.weight | UNEXPECTED |  | 
+lm_head.dense.weight      | UNEXPECTED |  | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+/usr/local/lib/python3.13/dist-packages/transformers/modeling_utils.py:3204: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+
+=== Training [M3_TrackA_WithWeak8LLM] | train=65,611 | val_dev=6,023 | val_cal=11,971 | tab=True | dual=True | target_steps=3447 ===
+  Epoch 1 (1975.7s) | opt_steps=2051 | loss=0.2565 | sel=0.9634 | 3.0ms
+  Epoch 2 (1362.1s) | opt_steps=3447 | loss=0.1845 | sel=0.9674 | 3.01ms
+
+=== C1.2.1 SESSION [SESSION_2_ABLATIONS_WEAK] COMPLETE | Saved to /content/c1_2_outputs/c1_2_results_session_2_ablations_weak.json ===

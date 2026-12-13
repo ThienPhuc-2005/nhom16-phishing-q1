@@ -1,0 +1,310 @@
+{
+  "stage1_model": "M0_StrictPhish_TFIDF_Plus_16Tab_Calibrated",
+  "runtime_sec": 27.1,
+  "calibration": {
+    "temperature": 0.541,
+    "ece_before": 0.0342,
+    "ece_after": 0.0029,
+    "thr_val_cal_c1_fpr1pct": 0.3787,
+    "stage1_ms_per_email_cpu": 0.199
+  },
+  "strata_metrics": {
+    "test_strict_full": {
+      "n": 17452,
+      "n_clusters": 11976,
+      "n_pos": 2964,
+      "n_neg": 14488,
+      "macro_f1": 0.9725,
+      "ece": 0.0031,
+      "brier": 0.0129,
+      "roc_auc": 0.9969,
+      "pr_auc": 0.9865,
+      "recall_05": 0.9747,
+      "fpr_05": 0.0138,
+      "recall_at_val_fpr1": 0.9784,
+      "fpr_at_val_fpr1": 0.0169,
+      "macro_f1_at_val_fpr1": 0.9693
+    },
+    "test_pilot_1000": {
+      "n": 1007,
+      "n_clusters": 742,
+      "n_pos": 317,
+      "n_neg": 690,
+      "macro_f1": 0.9122,
+      "ece": 0.0401,
+      "brier": 0.0616,
+      "roc_auc": 0.9712,
+      "pr_auc": 0.9462,
+      "recall_05": 0.8959,
+      "fpr_05": 0.0638,
+      "recall_at_val_fpr1": 0.9054,
+      "fpr_at_val_fpr1": 0.0783,
+      "macro_f1_at_val_fpr1": 0.9052
+    },
+    "naturally_urlless_phish_test": {
+      "n": 428,
+      "n_clusters": 276,
+      "n_pos": 428,
+      "n_neg": 0,
+      "macro_f1": 0.4905,
+      "ece": 0.0274,
+      "brier": 0.0331,
+      "recall_05": 0.9626,
+      "recall_at_val_fpr1": 0.9626
+    },
+    "modern_bec_2llm_test": {
+      "n": 296,
+      "n_clusters": 258,
+      "n_pos": 154,
+      "n_neg": 142,
+      "macro_f1": 0.9527,
+      "ece": 0.0187,
+      "brier": 0.0402,
+      "roc_auc": 0.9849,
+      "pr_auc": 0.9871,
+      "recall_05": 0.9416,
+      "fpr_05": 0.0352,
+      "recall_at_val_fpr1": 0.9481,
+      "fpr_at_val_fpr1": 0.0493,
+      "macro_f1_at_val_fpr1": 0.9493
+    },
+    "phishfuzzer_private_manual_test": {
+      "n": 161,
+      "n_clusters": 23,
+      "n_pos": 63,
+      "n_neg": 98,
+      "macro_f1": 0.7172,
+      "ece": 0.1907,
+      "brier": 0.2057,
+      "roc_auc": 0.8252,
+      "pr_auc": 0.751,
+      "recall_05": 0.6349,
+      "fpr_05": 0.2041,
+      "recall_at_val_fpr1": 0.6667,
+      "fpr_at_val_fpr1": 0.2347,
+      "macro_f1_at_val_fpr1": 0.7147
+    },
+    "fpr_non_enron_ham": {
+      "n": 5896,
+      "n_clusters": 5185,
+      "n_pos": 0,
+      "n_neg": 5896,
+      "macro_f1": 0.4987,
+      "ece": 0.0034,
+      "brier": 0.0039,
+      "fpr_05": 0.0051,
+      "fpr_at_val_fpr1": 0.0058
+    },
+    "fpr_enron_ham": {
+      "n": 6367,
+      "n_clusters": 5343,
+      "n_pos": 0,
+      "n_neg": 6367,
+      "macro_f1": 0.4966,
+      "ece": 0.0058,
+      "brier": 0.0107,
+      "fpr_05": 0.0134,
+      "fpr_at_val_fpr1": 0.0185
+    },
+    "fpr_modern_bec_ham": {
+      "n": 142,
+      "n_clusters": 141,
+      "n_pos": 0,
+      "n_neg": 142,
+      "macro_f1": 0.491,
+      "ece": 0.0211,
+      "brier": 0.028,
+      "fpr_05": 0.0352,
+      "fpr_at_val_fpr1": 0.0493
+    },
+    "fpr_phishfuzzer_valid": {
+      "n": 1099,
+      "n_clusters": 150,
+      "n_pos": 0,
+      "n_neg": 1099,
+      "macro_f1": 0.4952,
+      "ece": 0.0119,
+      "brier": 0.0153,
+      "fpr_05": 0.0191,
+      "fpr_at_val_fpr1": 0.0218
+    },
+    "fpr_commercial_spam": {
+      "n": 984,
+      "n_clusters": 127,
+      "n_pos": 0,
+      "n_neg": 984,
+      "macro_f1": 0.4845,
+      "ece": 0.051,
+      "brier": 0.0552,
+      "fpr_05": 0.06,
+      "fpr_at_val_fpr1": 0.063
+    },
+    "fpr_unseen_8llm_ham_ood": {
+      "n": 2019,
+      "n_clusters": 1860,
+      "n_pos": 0,
+      "n_neg": 2019,
+      "macro_f1": 0.4765,
+      "ece": 0.0162,
+      "brier": 0.0682,
+      "fpr_05": 0.0896,
+      "fpr_at_val_fpr1": 0.1233
+    }
+  },
+  "uncertainty_gate_profile": {
+    "target_5pct": {
+      "entropy_tau_from_val_c2": 0.2574,
+      "actual_escalated_pct_test": 4.76,
+      "stage1_err_rate_confident_pct": 0.61,
+      "stage1_err_rate_escalated_pct": 20.94,
+      "escalated_count_in_pilot_1000": 148
+    },
+    "target_10pct": {
+      "entropy_tau_from_val_c2": 0.1145,
+      "actual_escalated_pct_test": 9.1,
+      "stage1_err_rate_confident_pct": 0.4,
+      "stage1_err_rate_escalated_pct": 13.35,
+      "escalated_count_in_pilot_1000": 236
+    },
+    "target_15pct": {
+      "entropy_tau_from_val_c2": 0.065,
+      "actual_escalated_pct_test": 13.99,
+      "stage1_err_rate_confident_pct": 0.36,
+      "stage1_err_rate_escalated_pct": 9.05,
+      "escalated_count_in_pilot_1000": 319
+    },
+    "target_20pct": {
+      "entropy_tau_from_val_c2": 0.0404,
+      "actual_escalated_pct_test": 18.91,
+      "stage1_err_rate_confident_pct": 0.29,
+      "stage1_err_rate_escalated_pct": 7.09,
+      "escalated_count_in_pilot_1000": 376
+    }
+  },
+  "tier1_xai_faithfulness": {
+    "n_evaluated": 300,
+    "xai_ms_per_email_cpu": 2.25,
+    "comprehensiveness_top5": 0.1377,
+    "comprehensiveness_random_control": 0.0065,
+    "comprehensiveness_gain_over_random": 0.1312,
+    "sufficiency_top5": -0.0382,
+    "decision_flip_rate_top5": 0.1567,
+    "decision_flip_rate_random_control": 0.0233
+  },
+  "tier1_case_studies": [
+    {
+      "row_id": 215,
+      "source": "qwen/qwen3-30b-a3b-instruct-2507",
+      "sub_corpus": "modern_bec_2llm",
+      "label": 1,
+      "is_truly_url_less": 1,
+      "prob_orig": 0.9854,
+      "top5_spans": [
+        "vendor",
+        "hi ent",
+        "po",
+        "item",
+        "ent"
+      ],
+      "text_preview": "Clarification Request: Line Item Revisions on PO-9912 | Hi <ENT> , We’ve received a notice from the supplier regarding PO-9912: a line item (part #F33-7X9W) has been revised due to material sourcing shifts. The unit cost has increased by 11%, and we’re seeking",
+      "prob_after_rm_top5": 0.5093,
+      "prob_after_rm_rand": 0.9335,
+      "delta_comp": 0.4761
+    },
+    {
+      "row_id": 670,
+      "source": "nigerian_fraud",
+      "sub_corpus": "pure_phishing",
+      "label": 1,
+      "is_truly_url_less": 1,
+      "prob_orig": 0.9996,
+      "top5_spans": [
+        "he",
+        "fund",
+        "business",
+        "account",
+        "my father"
+      ],
+      "text_preview": "Compliment of the season | Good Day, I must not hesitate to confide in you this simple and sincere request business for our mutual benefit. I am James Nimely ,the son of the late Mr.Steven Nimely from Republic of Liberia.My father was a prosperous Gold and Dia",
+      "prob_after_rm_top5": 0.9968,
+      "prob_after_rm_rand": 0.9995,
+      "delta_comp": 0.0028
+    },
+    {
+      "row_id": 167,
+      "source": "qwen/qwen3-30b-a3b-instruct-2507",
+      "sub_corpus": "modern_bec_2llm",
+      "label": 1,
+      "is_truly_url_less": 0,
+      "prob_orig": 0.9995,
+      "top5_spans": [
+        "dear ent",
+        "portal",
+        "sso",
+        "procurement",
+        "access"
+      ],
+      "text_preview": "Action Required: SSO Session Validation for Access to Finance Portal | Dear <ENT> , To maintain secure access to enterprise systems, your Single Sign-On (SSO) session requires re-validation. Please confirm your identity by visiting the official verification po",
+      "prob_after_rm_top5": 0.9971,
+      "prob_after_rm_rand": 0.9994,
+      "delta_comp": 0.0023
+    },
+    {
+      "row_id": 645,
+      "source": "nigerian_fraud",
+      "sub_corpus": "pure_phishing",
+      "label": 1,
+      "is_truly_url_less": 1,
+      "prob_orig": 0.9999,
+      "top5_spans": [
+        "bank",
+        "account",
+        "client",
+        "his",
+        "documents"
+      ],
+      "text_preview": "GOOD DAY | Atten: Sir, It is obvious that this proposal will come to you as a suprise. This is because we have not met before but I am inspired to sending you this email by the huge fund transfer opportunity that will be of mutual benefit to the two of us. How",
+      "prob_after_rm_top5": 0.9969,
+      "prob_after_rm_rand": 0.9999,
+      "delta_comp": 0.003
+    },
+    {
+      "row_id": 151,
+      "source": "qwen/qwen3-30b-a3b-instruct-2507",
+      "sub_corpus": "modern_bec_2llm",
+      "label": 1,
+      "is_truly_url_less": 0,
+      "prob_orig": 0.9999,
+      "top5_spans": [
+        "identity",
+        "account",
+        "procurement",
+        "health",
+        "ent"
+      ],
+      "text_preview": "Account Health Alert: SSO Session Expiry Detected | Your corporate identity session for <ENT> has been flagged due to inactivity beyond policy limits. To maintain access to shared workspaces, procurement tools, and BI dashboards, please verify your identity no",
+      "prob_after_rm_top5": 0.9991,
+      "prob_after_rm_rand": 0.9999,
+      "delta_comp": 0.0009
+    },
+    {
+      "row_id": 243,
+      "source": "deepseek/deepseek-v4-flash",
+      "sub_corpus": "modern_bec_2llm",
+      "label": 1,
+      "is_truly_url_less": 1,
+      "prob_orig": 0.9771,
+      "top5_spans": [
+        "q3",
+        "hi ent",
+        "thanks ent",
+        "cloud",
+        "department"
+      ],
+      "text_preview": "Q3 Cloud Spend Review – Action Needed | Hi <ENT> , I’m finalizing the Q3 cost analysis for our cloud infrastructure and noticed a few charges from your department that seem outside the usual pattern. Could you confirm whether the recent spike in compute usage ",
+      "prob_after_rm_top5": 0.8927,
+      "prob_after_rm_rand": 0.947,
+      "delta_comp": 0.0845
+    }
+  ]
+}

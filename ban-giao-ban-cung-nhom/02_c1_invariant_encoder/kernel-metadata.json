@@ -1,0 +1,17 @@
+{
+  "id": "thienphucnguyenvan/phishing-q1-c1-invariant-encoder",
+  "title": "Phishing Q1 C1 Invariant Dual-View Encoder",
+  "code_file": "phishing-q1-c1-invariant-encoder.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": "false",
+  "enable_gpu": "true",
+  "enable_tpu": "false",
+  "enable_internet": "true",
+  "dataset_sources": [],
+  "competition_sources": [],
+  "kernel_sources": [
+    "thienphucnguyenvan/phishing-q1-data-audit-and-leakage-free-splits"
+  ],
+  "model_sources": []
+}

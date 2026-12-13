@@ -1,0 +1,50 @@
+{
+  "task_id": "R01",
+  "generated_utc": "2026-12-13T13:18:22Z",
+  "bundle_dir": "C:\\dev\\iot-hoc\\tai-lieu-truong\\02-hoc-may-cho-bao-mat\\round6_deliverables\\round6_repro_bundle",
+  "n_files": 9,
+  "total_bytes": 2449250,
+  "clean_room_test_passed": true,
+  "clean_room_stdout": "[CHECK 1] Privacy audit PASS (0 forbidden text/PII/hash columns across 5 minimal CSVs).\n[CHECK 2] Confusion matrix reproduction PASS (42/42 exact matches: 24 R5 ext + 9 internal + 9 X04 confirmatory).\n[CHECK 3] 8-LLM 10,035 pure-negative floor PASS (123 closed FP, 229 open, 0 fallback, B=-23 infeasible at 1%).\n[CHECK 4] N02 bounded-score admissibility PASS (Qwen p_min=0.4348, Gemma p_min=0.5455 >> tau=0.080839).\n[CHECK 5] N03/N04/N05 bounds, fixed/new errors, and tie-preserving frontier PASS (6/6 dataset-model pairs).\nALL REPRODUCIBILITY CHECKS PASSED 100%.",
+  "manifest": {
+    "generated_utc": "2026-12-13T13:18:21Z",
+    "files": {
+      "data/internal_18575_minimal.csv": {
+        "bytes": 1468101,
+        "sha256": "5086e9cd57c14b963abd7c32965aee18b077fefd7de2cce420509a040b940908"
+      },
+      "data/phishplens_755_minimal.csv": {
+        "bytes": 55937,
+        "sha256": "c35ed9ab188cabfe255f391596fa162bf64ad1d22326c5cb5c2ca80ab7d08cfe"
+      },
+      "data/phishval_2000_minimal.csv": {
+        "bytes": 131998,
+        "sha256": "863473b768902522d99ecff2a6ef3b5c6d891085b72007e279bd4be362853c9a"
+      },
+      "data/unseen_8llm_10035_minimal.csv": {
+        "bytes": 661624,
+        "sha256": "355e10fa8e7052a5b0d7fe74e56d147ad59213df41b928d8ddcad3c06b58af34"
+      },
+      "data/x04_ephishllm_2000_minimal.csv": {
+        "bytes": 114520,
+        "sha256": "ebe33a691b47c5109cf30fbfba636bb1934b0e0b1e864f96a1b1cefb8b4e89e3"
+      },
+      "DATA_RIGHTS_AND_PRIVACY.md": {
+        "bytes": 2133,
+        "sha256": "78bd3f96d517b91b59ab90955e96e05bed9d07611d77ae62ce6931640c9d458b"
+      },
+      "frozen_params.json": {
+        "bytes": 4350,
+        "sha256": "961bf854f5b4a577f2a7208eecdedba51509434d3235d46868334a79bac5b873"
+      },
+      "README.md": {
+        "bytes": 1765,
+        "sha256": "166a13ed8fec4bfe01cfcba68d7a37664df872d298e655dd3ce3438affd62245"
+      },
+      "reproduce_all.py": {
+        "bytes": 8822,
+        "sha256": "f9aed44fa8af694011ea210091c4b5a8dba5aa62dd7cb7618fafc6fa69e06b0f"
+      }
+    }
+  }
+}

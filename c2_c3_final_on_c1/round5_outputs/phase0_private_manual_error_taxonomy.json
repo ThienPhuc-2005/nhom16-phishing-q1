@@ -1,0 +1,234 @@
+{
+  "schema_version": "round5_phase0_error_taxonomy_v1",
+  "gpu_used_local": false,
+  "tau_sys": 0.08083929121494293,
+  "private_manual": {
+    "sub_corpus": "private_manual",
+    "n_neg_rows": 182,
+    "n_neg_clusters": 25,
+    "locked_fp_rows": 29,
+    "locked_fp_row_rate": 0.159341,
+    "locked_fp_clusters": 10,
+    "locked_fp_cluster_rate": 0.4,
+    "mean_fp_rows_per_fp_cluster": 2.9,
+    "top_fp_clusters": {
+      "grp_106": 7,
+      "grp_266": 5,
+      "grp_3240": 5,
+      "grp_3089": 3,
+      "grp_285": 3,
+      "grp_257": 2,
+      "grp_270": 1,
+      "grp_259": 1,
+      "grp_3071": 1,
+      "grp_99": 1
+    },
+    "fp_branch_split": {
+      "closed_fp": 22,
+      "open_fp": 7
+    },
+    "decoupled_rescue": {
+      "qwen_logit0_remaining_fp": 23,
+      "qwen_logit0_rescued_fp": 6,
+      "gemma_logit0_remaining_fp": 22,
+      "gemma_logit0_rescued_fp": 7,
+      "closed_fp_cannot_be_fixed_by_s2": 22
+    },
+    "fp_category_counts": {
+      "other_general_benign": 5,
+      "security_account_notification": 15,
+      "commercial_newsletter_promo": 1,
+      "hr_corporate_internal_ops": 5,
+      "billing_invoice_payment": 3
+    },
+    "tn_category_counts": {
+      "commercial_newsletter_promo": 50,
+      "hr_corporate_internal_ops": 34,
+      "billing_invoice_payment": 13,
+      "security_account_notification": 53,
+      "other_general_benign": 3
+    },
+    "fp_vs_tn_surface_stats": {
+      "fp_mean_words": 281.66,
+      "tn_mean_words": 259.05,
+      "fp_mean_urls": 1.24,
+      "tn_mean_urls": 1.38,
+      "fp_mean_ents": 1.45,
+      "tn_mean_ents": 1.57
+    },
+    "top_tab16_shifts_fp_minus_tn": [
+      {
+        "f_cta_credential": {
+          "fp_mean": 2.0345,
+          "tn_mean": 0.9412,
+          "delta_fp_minus_tn": 1.0933
+        }
+      },
+      {
+        "f_cta_urgency": {
+          "fp_mean": 1.1034,
+          "tn_mean": 0.5033,
+          "delta_fp_minus_tn": 0.6002
+        }
+      },
+      {
+        "f_cta_financial": {
+          "fp_mean": 0.7241,
+          "tn_mean": 0.2484,
+          "delta_fp_minus_tn": 0.4758
+        }
+      },
+      {
+        "f_cta_attach_reply": {
+          "fp_mean": 0.3448,
+          "tn_mean": 0.6078,
+          "delta_fp_minus_tn": -0.263
+        }
+      },
+      {
+        "f_excl_log": {
+          "fp_mean": 0.1096,
+          "tn_mean": 0.3301,
+          "delta_fp_minus_tn": -0.2206
+        }
+      },
+      {
+        "f_quest_log": {
+          "fp_mean": 0.0478,
+          "tn_mean": 0.2372,
+          "delta_fp_minus_tn": -0.1894
+        }
+      },
+      {
+        "f_avg_word_len": {
+          "fp_mean": 5.4344,
+          "tn_mean": 5.5276,
+          "delta_fp_minus_tn": -0.0932
+        }
+      },
+      {
+        "f_word_cnt_log": {
+          "fp_mean": 5.4683,
+          "tn_mean": 5.3922,
+          "delta_fp_minus_tn": 0.0761
+        }
+      }
+    ],
+    "fp_by_source_dataset": {
+      "phishfuzzer::phishfuzzer_rephrased": 26,
+      "phishfuzzer::phishfuzzer_seed": 3
+    }
+  },
+  "modern_bec_2llm": {
+    "sub_corpus": "modern_bec_2llm",
+    "n_neg_rows": 155,
+    "n_neg_clusters": 154,
+    "locked_fp_rows": 8,
+    "locked_fp_row_rate": 0.051613,
+    "locked_fp_clusters": 8,
+    "locked_fp_cluster_rate": 0.051948,
+    "mean_fp_rows_per_fp_cluster": 1.0,
+    "top_fp_clusters": {
+      "grp_24208": 1,
+      "grp_24486": 1,
+      "grp_39152": 1,
+      "grp_39184": 1,
+      "grp_39186": 1,
+      "grp_39376": 1,
+      "grp_39470": 1,
+      "grp_39495": 1
+    },
+    "fp_branch_split": {
+      "closed_fp": 3,
+      "open_fp": 5
+    },
+    "decoupled_rescue": {
+      "qwen_logit0_remaining_fp": 4,
+      "qwen_logit0_rescued_fp": 4,
+      "gemma_logit0_remaining_fp": 3,
+      "gemma_logit0_rescued_fp": 5,
+      "closed_fp_cannot_be_fixed_by_s2": 3
+    },
+    "fp_category_counts": {
+      "hr_corporate_internal_ops": 7,
+      "security_account_notification": 1
+    },
+    "tn_category_counts": {
+      "hr_corporate_internal_ops": 70,
+      "other_general_benign": 37,
+      "commercial_newsletter_promo": 24,
+      "security_account_notification": 10,
+      "billing_invoice_payment": 6
+    },
+    "fp_vs_tn_surface_stats": {
+      "fp_mean_words": 79.12,
+      "tn_mean_words": 67.69,
+      "fp_mean_urls": 0.25,
+      "tn_mean_urls": 0.18,
+      "fp_mean_ents": 2.0,
+      "tn_mean_ents": 0.98
+    },
+    "top_tab16_shifts_fp_minus_tn": [
+      {
+        "f_cta_attach_reply": {
+          "fp_mean": 0.625,
+          "tn_mean": 0.1837,
+          "delta_fp_minus_tn": 0.4413
+        }
+      },
+      {
+        "f_avg_word_len": {
+          "fp_mean": 5.606,
+          "tn_mean": 5.2276,
+          "delta_fp_minus_tn": 0.3783
+        }
+      },
+      {
+        "f_cta_urgency": {
+          "fp_mean": 0.375,
+          "tn_mean": 0.0612,
+          "delta_fp_minus_tn": 0.3138
+        }
+      },
+      {
+        "f_body_len_log": {
+          "fp_mean": 6.0088,
+          "tn_mean": 5.7639,
+          "delta_fp_minus_tn": 0.245
+        }
+      },
+      {
+        "f_subj_len_log": {
+          "fp_mean": 3.8234,
+          "tn_mean": 3.6207,
+          "delta_fp_minus_tn": 0.2027
+        }
+      },
+      {
+        "f_currency_cnt": {
+          "fp_mean": 0.0,
+          "tn_mean": 0.1973,
+          "delta_fp_minus_tn": -0.1973
+        }
+      },
+      {
+        "f_word_cnt_log": {
+          "fp_mean": 4.1843,
+          "tn_mean": 4.0068,
+          "delta_fp_minus_tn": 0.1775
+        }
+      },
+      {
+        "f_cta_financial": {
+          "fp_mean": 0.0,
+          "tn_mean": 0.1429,
+          "delta_fp_minus_tn": -0.1429
+        }
+      }
+    ],
+    "fp_by_source_dataset": {
+      "anti_pluto_llm::deepseek/deepseek-v4-flash": 1,
+      "anti_pluto_llm::qwen/qwen3-30b-a3b-instruct-2507": 7
+    }
+  }
+}

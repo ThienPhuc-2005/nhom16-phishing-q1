@@ -1,0 +1,561 @@
+{
+  "task_id": "N03",
+  "generated_utc": "2026-12-13T11:15:58Z",
+  "all_unit_tests_passed": true,
+  "unit_tests": [
+    {
+      "test_name": "infeasible_budget_B_negative",
+      "passed": true
+    },
+    {
+      "test_name": "pure_negative_N1_zero_with_fallback_FP",
+      "passed": true
+    },
+    {
+      "test_name": "tie_block_not_split_when_exceeding_B",
+      "passed": true
+    },
+    {
+      "test_name": "B_zero_selects_empty_prefix_when_top_block_has_neg",
+      "passed": true
+    }
+  ],
+  "bounds_at_alpha_1pct_and_sweep": {
+    "internal": {
+      "Qwen": {
+        "alpha": 0.01,
+        "n_total": 18575,
+        "n_pos": 3412,
+        "n_neg": 15163,
+        "closed": {
+          "n": 18412,
+          "pos": 3344,
+          "neg": 15068,
+          "TP": 3295,
+          "FP": 90,
+          "TN": 14978,
+          "FN": 49
+        },
+        "fallback": {
+          "n": 13,
+          "pos": 1,
+          "neg": 12,
+          "TP": 1,
+          "FP": 11,
+          "TN": 1,
+          "FN": 0
+        },
+        "valid_open": {
+          "n": 150,
+          "pos": 67,
+          "neg": 83
+        },
+        "TP_fixed": 3296,
+        "FP_fixed": 101,
+        "TN_fixed": 14979,
+        "FN_fixed": 49,
+        "FP_allowed": 151,
+        "B_remaining_fp_budget": 50,
+        "feasible_under_alpha": true,
+        "FPR_min_oracle": 0.00666095099914265,
+        "TP_oracle_on_V": 3363,
+        "Recall_max_oracle": 0.9856389214536928,
+        "alpha_sweep": {
+          "0.005": {
+            "FP_allowed": 75,
+            "B": -26,
+            "feasible": false
+          },
+          "0.010": {
+            "FP_allowed": 151,
+            "B": 50,
+            "feasible": true
+          },
+          "0.020": {
+            "FP_allowed": 303,
+            "B": 202,
+            "feasible": true
+          },
+          "0.050": {
+            "FP_allowed": 758,
+            "B": 657,
+            "feasible": true
+          },
+          "0.100": {
+            "FP_allowed": 1516,
+            "B": 1415,
+            "feasible": true
+          }
+        }
+      },
+      "Gemma": {
+        "alpha": 0.01,
+        "n_total": 18575,
+        "n_pos": 3412,
+        "n_neg": 15163,
+        "closed": {
+          "n": 18412,
+          "pos": 3344,
+          "neg": 15068,
+          "TP": 3295,
+          "FP": 90,
+          "TN": 14978,
+          "FN": 49
+        },
+        "fallback": {
+          "n": 2,
+          "pos": 1,
+          "neg": 1,
+          "TP": 1,
+          "FP": 1,
+          "TN": 0,
+          "FN": 0
+        },
+        "valid_open": {
+          "n": 161,
+          "pos": 67,
+          "neg": 94
+        },
+        "TP_fixed": 3296,
+        "FP_fixed": 91,
+        "TN_fixed": 14978,
+        "FN_fixed": 49,
+        "FP_allowed": 151,
+        "B_remaining_fp_budget": 60,
+        "feasible_under_alpha": true,
+        "FPR_min_oracle": 0.006001450900217635,
+        "TP_oracle_on_V": 3363,
+        "Recall_max_oracle": 0.9856389214536928,
+        "alpha_sweep": {
+          "0.005": {
+            "FP_allowed": 75,
+            "B": -16,
+            "feasible": false
+          },
+          "0.010": {
+            "FP_allowed": 151,
+            "B": 60,
+            "feasible": true
+          },
+          "0.020": {
+            "FP_allowed": 303,
+            "B": 212,
+            "feasible": true
+          },
+          "0.050": {
+            "FP_allowed": 758,
+            "B": 667,
+            "feasible": true
+          },
+          "0.100": {
+            "FP_allowed": 1516,
+            "B": 1425,
+            "feasible": true
+          }
+        }
+      }
+    },
+    "phishplens": {
+      "Qwen": {
+        "alpha": 0.01,
+        "n_total": 755,
+        "n_pos": 377,
+        "n_neg": 378,
+        "closed": {
+          "n": 675,
+          "pos": 331,
+          "neg": 344,
+          "TP": 278,
+          "FP": 29,
+          "TN": 315,
+          "FN": 53
+        },
+        "fallback": {
+          "n": 0,
+          "pos": 0,
+          "neg": 0,
+          "TP": 0,
+          "FP": 0,
+          "TN": 0,
+          "FN": 0
+        },
+        "valid_open": {
+          "n": 80,
+          "pos": 46,
+          "neg": 34
+        },
+        "TP_fixed": 278,
+        "FP_fixed": 29,
+        "TN_fixed": 315,
+        "FN_fixed": 53,
+        "FP_allowed": 3,
+        "B_remaining_fp_budget": -26,
+        "feasible_under_alpha": false,
+        "FPR_min_oracle": 0.07671957671957672,
+        "TP_oracle_on_V": 324,
+        "Recall_max_oracle": 0.8594164456233422,
+        "alpha_sweep": {
+          "0.005": {
+            "FP_allowed": 1,
+            "B": -28,
+            "feasible": false
+          },
+          "0.010": {
+            "FP_allowed": 3,
+            "B": -26,
+            "feasible": false
+          },
+          "0.020": {
+            "FP_allowed": 7,
+            "B": -22,
+            "feasible": false
+          },
+          "0.050": {
+            "FP_allowed": 18,
+            "B": -11,
+            "feasible": false
+          },
+          "0.100": {
+            "FP_allowed": 37,
+            "B": 8,
+            "feasible": true
+          }
+        }
+      },
+      "Gemma": {
+        "alpha": 0.01,
+        "n_total": 755,
+        "n_pos": 377,
+        "n_neg": 378,
+        "closed": {
+          "n": 675,
+          "pos": 331,
+          "neg": 344,
+          "TP": 278,
+          "FP": 29,
+          "TN": 315,
+          "FN": 53
+        },
+        "fallback": {
+          "n": 0,
+          "pos": 0,
+          "neg": 0,
+          "TP": 0,
+          "FP": 0,
+          "TN": 0,
+          "FN": 0
+        },
+        "valid_open": {
+          "n": 80,
+          "pos": 46,
+          "neg": 34
+        },
+        "TP_fixed": 278,
+        "FP_fixed": 29,
+        "TN_fixed": 315,
+        "FN_fixed": 53,
+        "FP_allowed": 3,
+        "B_remaining_fp_budget": -26,
+        "feasible_under_alpha": false,
+        "FPR_min_oracle": 0.07671957671957672,
+        "TP_oracle_on_V": 324,
+        "Recall_max_oracle": 0.8594164456233422,
+        "alpha_sweep": {
+          "0.005": {
+            "FP_allowed": 1,
+            "B": -28,
+            "feasible": false
+          },
+          "0.010": {
+            "FP_allowed": 3,
+            "B": -26,
+            "feasible": false
+          },
+          "0.020": {
+            "FP_allowed": 7,
+            "B": -22,
+            "feasible": false
+          },
+          "0.050": {
+            "FP_allowed": 18,
+            "B": -11,
+            "feasible": false
+          },
+          "0.100": {
+            "FP_allowed": 37,
+            "B": 8,
+            "feasible": true
+          }
+        }
+      }
+    },
+    "phishval": {
+      "Qwen": {
+        "alpha": 0.01,
+        "n_total": 2000,
+        "n_pos": 1000,
+        "n_neg": 1000,
+        "closed": {
+          "n": 1832,
+          "pos": 850,
+          "neg": 982,
+          "TP": 406,
+          "FP": 8,
+          "TN": 974,
+          "FN": 444
+        },
+        "fallback": {
+          "n": 0,
+          "pos": 0,
+          "neg": 0,
+          "TP": 0,
+          "FP": 0,
+          "TN": 0,
+          "FN": 0
+        },
+        "valid_open": {
+          "n": 168,
+          "pos": 150,
+          "neg": 18
+        },
+        "TP_fixed": 406,
+        "FP_fixed": 8,
+        "TN_fixed": 974,
+        "FN_fixed": 444,
+        "FP_allowed": 10,
+        "B_remaining_fp_budget": 2,
+        "feasible_under_alpha": true,
+        "FPR_min_oracle": 0.008,
+        "TP_oracle_on_V": 556,
+        "Recall_max_oracle": 0.556,
+        "alpha_sweep": {
+          "0.005": {
+            "FP_allowed": 5,
+            "B": -3,
+            "feasible": false
+          },
+          "0.010": {
+            "FP_allowed": 10,
+            "B": 2,
+            "feasible": true
+          },
+          "0.020": {
+            "FP_allowed": 20,
+            "B": 12,
+            "feasible": true
+          },
+          "0.050": {
+            "FP_allowed": 50,
+            "B": 42,
+            "feasible": true
+          },
+          "0.100": {
+            "FP_allowed": 100,
+            "B": 92,
+            "feasible": true
+          }
+        }
+      },
+      "Gemma": {
+        "alpha": 0.01,
+        "n_total": 2000,
+        "n_pos": 1000,
+        "n_neg": 1000,
+        "closed": {
+          "n": 1832,
+          "pos": 850,
+          "neg": 982,
+          "TP": 406,
+          "FP": 8,
+          "TN": 974,
+          "FN": 444
+        },
+        "fallback": {
+          "n": 0,
+          "pos": 0,
+          "neg": 0,
+          "TP": 0,
+          "FP": 0,
+          "TN": 0,
+          "FN": 0
+        },
+        "valid_open": {
+          "n": 168,
+          "pos": 150,
+          "neg": 18
+        },
+        "TP_fixed": 406,
+        "FP_fixed": 8,
+        "TN_fixed": 974,
+        "FN_fixed": 444,
+        "FP_allowed": 10,
+        "B_remaining_fp_budget": 2,
+        "feasible_under_alpha": true,
+        "FPR_min_oracle": 0.008,
+        "TP_oracle_on_V": 556,
+        "Recall_max_oracle": 0.556,
+        "alpha_sweep": {
+          "0.005": {
+            "FP_allowed": 5,
+            "B": -3,
+            "feasible": false
+          },
+          "0.010": {
+            "FP_allowed": 10,
+            "B": 2,
+            "feasible": true
+          },
+          "0.020": {
+            "FP_allowed": 20,
+            "B": 12,
+            "feasible": true
+          },
+          "0.050": {
+            "FP_allowed": 50,
+            "B": 42,
+            "feasible": true
+          },
+          "0.100": {
+            "FP_allowed": 100,
+            "B": 92,
+            "feasible": true
+          }
+        }
+      }
+    },
+    "unseen_10035": {
+      "Qwen": {
+        "alpha": 0.01,
+        "n_total": 10035,
+        "n_pos": 0,
+        "n_neg": 10035,
+        "closed": {
+          "n": 9806,
+          "pos": 0,
+          "neg": 9806,
+          "TP": 0,
+          "FP": 123,
+          "TN": 9683,
+          "FN": 0
+        },
+        "fallback": {
+          "n": 0,
+          "pos": 0,
+          "neg": 0,
+          "TP": 0,
+          "FP": 0,
+          "TN": 0,
+          "FN": 0
+        },
+        "valid_open": {
+          "n": 229,
+          "pos": 0,
+          "neg": 229
+        },
+        "TP_fixed": 0,
+        "FP_fixed": 123,
+        "TN_fixed": 9683,
+        "FN_fixed": 0,
+        "FP_allowed": 100,
+        "B_remaining_fp_budget": -23,
+        "feasible_under_alpha": false,
+        "FPR_min_oracle": 0.012257100149476832,
+        "TP_oracle_on_V": 0,
+        "Recall_max_oracle": null,
+        "alpha_sweep": {
+          "0.005": {
+            "FP_allowed": 50,
+            "B": -73,
+            "feasible": false
+          },
+          "0.010": {
+            "FP_allowed": 100,
+            "B": -23,
+            "feasible": false
+          },
+          "0.020": {
+            "FP_allowed": 200,
+            "B": 77,
+            "feasible": true
+          },
+          "0.050": {
+            "FP_allowed": 501,
+            "B": 378,
+            "feasible": true
+          },
+          "0.100": {
+            "FP_allowed": 1003,
+            "B": 880,
+            "feasible": true
+          }
+        }
+      },
+      "Gemma": {
+        "alpha": 0.01,
+        "n_total": 10035,
+        "n_pos": 0,
+        "n_neg": 10035,
+        "closed": {
+          "n": 9806,
+          "pos": 0,
+          "neg": 9806,
+          "TP": 0,
+          "FP": 123,
+          "TN": 9683,
+          "FN": 0
+        },
+        "fallback": {
+          "n": 0,
+          "pos": 0,
+          "neg": 0,
+          "TP": 0,
+          "FP": 0,
+          "TN": 0,
+          "FN": 0
+        },
+        "valid_open": {
+          "n": 229,
+          "pos": 0,
+          "neg": 229
+        },
+        "TP_fixed": 0,
+        "FP_fixed": 123,
+        "TN_fixed": 9683,
+        "FN_fixed": 0,
+        "FP_allowed": 100,
+        "B_remaining_fp_budget": -23,
+        "feasible_under_alpha": false,
+        "FPR_min_oracle": 0.012257100149476832,
+        "TP_oracle_on_V": 0,
+        "Recall_max_oracle": null,
+        "alpha_sweep": {
+          "0.005": {
+            "FP_allowed": 50,
+            "B": -73,
+            "feasible": false
+          },
+          "0.010": {
+            "FP_allowed": 100,
+            "B": -23,
+            "feasible": false
+          },
+          "0.020": {
+            "FP_allowed": 200,
+            "B": 77,
+            "feasible": true
+          },
+          "0.050": {
+            "FP_allowed": 501,
+            "B": 378,
+            "feasible": true
+          },
+          "0.100": {
+            "FP_allowed": 1003,
+            "B": 880,
+            "feasible": true
+          }
+        }
+      }
+    }
+  }
+}

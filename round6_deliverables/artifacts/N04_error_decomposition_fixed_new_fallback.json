@@ -1,0 +1,1758 @@
+{
+  "task_id": "N04",
+  "generated_utc": "2026-12-13T11:15:58Z",
+  "error_decomposition": {
+    "internal": {
+      "Qwen": {
+        "vs_TwoThr_C1_deployable": {
+          "control_name": "TwoThr_C1 (0.080839/0.5, deployable zero-LLM)",
+          "overall": {
+            "n_rows": 18575,
+            "fixed_total": 50,
+            "new_total": 25,
+            "net_error_reduction": 25,
+            "fixed_FP": 38,
+            "new_FP": 11,
+            "delta_FP": -27,
+            "fixed_FN": 12,
+            "new_FN": 14,
+            "delta_FN": 2
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 18412,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 150,
+              "fixed_total": 50,
+              "new_total": 21,
+              "net_error_reduction": 29,
+              "fixed_FP": 38,
+              "new_FP": 7,
+              "delta_FP": -31,
+              "fixed_FN": 12,
+              "new_FN": 14,
+              "delta_FN": 2
+            },
+            "open_fallback": {
+              "n_rows": 13,
+              "fixed_total": 0,
+              "new_total": 4,
+              "net_error_reduction": -4,
+              "fixed_FP": 0,
+              "new_FP": 4,
+              "delta_FP": 4,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_Diagnostic_MaskMatched_C1": {
+          "control_name": "Diagnostic_MaskMatched_C1 (uses LLM validity mask — NOT deployable zero-cost)",
+          "overall": {
+            "n_rows": 18575,
+            "fixed_total": 50,
+            "new_total": 21,
+            "net_error_reduction": 29,
+            "fixed_FP": 38,
+            "new_FP": 7,
+            "delta_FP": -31,
+            "fixed_FN": 12,
+            "new_FN": 14,
+            "delta_FN": 2
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 18412,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 150,
+              "fixed_total": 50,
+              "new_total": 21,
+              "net_error_reduction": 29,
+              "fixed_FP": 38,
+              "new_FP": 7,
+              "delta_FP": -31,
+              "fixed_FN": 12,
+              "new_FN": 14,
+              "delta_FN": 2
+            },
+            "open_fallback": {
+              "n_rows": 13,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_C1_single_0.072410": {
+          "control_name": "C1_single @ 0.072410",
+          "overall": {
+            "n_rows": 18575,
+            "fixed_total": 60,
+            "new_total": 26,
+            "net_error_reduction": 34,
+            "fixed_FP": 56,
+            "new_FP": 2,
+            "delta_FP": -54,
+            "fixed_FN": 4,
+            "new_FN": 24,
+            "delta_FN": 20
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 18412,
+              "fixed_total": 0,
+              "new_total": 1,
+              "net_error_reduction": -1,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 1,
+              "delta_FN": 1
+            },
+            "open_valid": {
+              "n_rows": 150,
+              "fixed_total": 59,
+              "new_total": 25,
+              "net_error_reduction": 34,
+              "fixed_FP": 55,
+              "new_FP": 2,
+              "delta_FP": -53,
+              "fixed_FN": 4,
+              "new_FN": 23,
+              "delta_FN": 19
+            },
+            "open_fallback": {
+              "n_rows": 13,
+              "fixed_total": 1,
+              "new_total": 0,
+              "net_error_reduction": 1,
+              "fixed_FP": 1,
+              "new_FP": 0,
+              "delta_FP": -1,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_C1_single_0.080839": {
+          "control_name": "C1_single @ 0.080839",
+          "overall": {
+            "n_rows": 18575,
+            "fixed_total": 58,
+            "new_total": 25,
+            "net_error_reduction": 33,
+            "fixed_FP": 54,
+            "new_FP": 3,
+            "delta_FP": -51,
+            "fixed_FN": 4,
+            "new_FN": 22,
+            "delta_FN": 18
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 18412,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 150,
+              "fixed_total": 58,
+              "new_total": 25,
+              "net_error_reduction": 33,
+              "fixed_FP": 54,
+              "new_FP": 3,
+              "delta_FP": -51,
+              "fixed_FN": 4,
+              "new_FN": 22,
+              "delta_FN": 18
+            },
+            "open_fallback": {
+              "n_rows": 13,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        }
+      },
+      "Gemma": {
+        "vs_TwoThr_C1_deployable": {
+          "control_name": "TwoThr_C1 (0.080839/0.5, deployable zero-LLM)",
+          "overall": {
+            "n_rows": 18575,
+            "fixed_total": 59,
+            "new_total": 27,
+            "net_error_reduction": 32,
+            "fixed_FP": 51,
+            "new_FP": 4,
+            "delta_FP": -47,
+            "fixed_FN": 8,
+            "new_FN": 23,
+            "delta_FN": 15
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 18412,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 161,
+              "fixed_total": 59,
+              "new_total": 27,
+              "net_error_reduction": 32,
+              "fixed_FP": 51,
+              "new_FP": 4,
+              "delta_FP": -47,
+              "fixed_FN": 8,
+              "new_FN": 23,
+              "delta_FN": 15
+            },
+            "open_fallback": {
+              "n_rows": 2,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_Diagnostic_MaskMatched_C1": {
+          "control_name": "Diagnostic_MaskMatched_C1 (uses LLM validity mask — NOT deployable zero-cost)",
+          "overall": {
+            "n_rows": 18575,
+            "fixed_total": 59,
+            "new_total": 27,
+            "net_error_reduction": 32,
+            "fixed_FP": 51,
+            "new_FP": 4,
+            "delta_FP": -47,
+            "fixed_FN": 8,
+            "new_FN": 23,
+            "delta_FN": 15
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 18412,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 161,
+              "fixed_total": 59,
+              "new_total": 27,
+              "net_error_reduction": 32,
+              "fixed_FP": 51,
+              "new_FP": 4,
+              "delta_FP": -47,
+              "fixed_FN": 8,
+              "new_FN": 23,
+              "delta_FN": 15
+            },
+            "open_fallback": {
+              "n_rows": 2,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_C1_single_0.072410": {
+          "control_name": "C1_single @ 0.072410",
+          "overall": {
+            "n_rows": 18575,
+            "fixed_total": 79,
+            "new_total": 38,
+            "net_error_reduction": 41,
+            "fixed_FP": 76,
+            "new_FP": 2,
+            "delta_FP": -74,
+            "fixed_FN": 3,
+            "new_FN": 36,
+            "delta_FN": 33
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 18412,
+              "fixed_total": 0,
+              "new_total": 1,
+              "net_error_reduction": -1,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 1,
+              "delta_FN": 1
+            },
+            "open_valid": {
+              "n_rows": 161,
+              "fixed_total": 79,
+              "new_total": 37,
+              "net_error_reduction": 42,
+              "fixed_FP": 76,
+              "new_FP": 2,
+              "delta_FP": -74,
+              "fixed_FN": 3,
+              "new_FN": 35,
+              "delta_FN": 32
+            },
+            "open_fallback": {
+              "n_rows": 2,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_C1_single_0.080839": {
+          "control_name": "C1_single @ 0.080839",
+          "overall": {
+            "n_rows": 18575,
+            "fixed_total": 76,
+            "new_total": 36,
+            "net_error_reduction": 40,
+            "fixed_FP": 73,
+            "new_FP": 2,
+            "delta_FP": -71,
+            "fixed_FN": 3,
+            "new_FN": 34,
+            "delta_FN": 31
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 18412,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 161,
+              "fixed_total": 76,
+              "new_total": 36,
+              "net_error_reduction": 40,
+              "fixed_FP": 73,
+              "new_FP": 2,
+              "delta_FP": -71,
+              "fixed_FN": 3,
+              "new_FN": 34,
+              "delta_FN": 31
+            },
+            "open_fallback": {
+              "n_rows": 2,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        }
+      }
+    },
+    "phishplens": {
+      "Qwen": {
+        "vs_TwoThr_C1_deployable": {
+          "control_name": "TwoThr_C1 (0.080839/0.5, deployable zero-LLM)",
+          "overall": {
+            "n_rows": 755,
+            "fixed_total": 23,
+            "new_total": 6,
+            "net_error_reduction": 17,
+            "fixed_FP": 11,
+            "new_FP": 1,
+            "delta_FP": -10,
+            "fixed_FN": 12,
+            "new_FN": 5,
+            "delta_FN": -7
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 675,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 80,
+              "fixed_total": 23,
+              "new_total": 6,
+              "net_error_reduction": 17,
+              "fixed_FP": 11,
+              "new_FP": 1,
+              "delta_FP": -10,
+              "fixed_FN": 12,
+              "new_FN": 5,
+              "delta_FN": -7
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_Diagnostic_MaskMatched_C1": {
+          "control_name": "Diagnostic_MaskMatched_C1 (uses LLM validity mask — NOT deployable zero-cost)",
+          "overall": {
+            "n_rows": 755,
+            "fixed_total": 23,
+            "new_total": 6,
+            "net_error_reduction": 17,
+            "fixed_FP": 11,
+            "new_FP": 1,
+            "delta_FP": -10,
+            "fixed_FN": 12,
+            "new_FN": 5,
+            "delta_FN": -7
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 675,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 80,
+              "fixed_total": 23,
+              "new_total": 6,
+              "net_error_reduction": 17,
+              "fixed_FP": 11,
+              "new_FP": 1,
+              "delta_FP": -10,
+              "fixed_FN": 12,
+              "new_FN": 5,
+              "delta_FN": -7
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_C1_single_0.072410": {
+          "control_name": "C1_single @ 0.072410",
+          "overall": {
+            "n_rows": 755,
+            "fixed_total": 17,
+            "new_total": 8,
+            "net_error_reduction": 9,
+            "fixed_FP": 16,
+            "new_FP": 0,
+            "delta_FP": -16,
+            "fixed_FN": 1,
+            "new_FN": 8,
+            "delta_FN": 7
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 675,
+              "fixed_total": 0,
+              "new_total": 2,
+              "net_error_reduction": -2,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 2,
+              "delta_FN": 2
+            },
+            "open_valid": {
+              "n_rows": 80,
+              "fixed_total": 17,
+              "new_total": 6,
+              "net_error_reduction": 11,
+              "fixed_FP": 16,
+              "new_FP": 0,
+              "delta_FP": -16,
+              "fixed_FN": 1,
+              "new_FN": 6,
+              "delta_FN": 5
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_C1_single_0.080839": {
+          "control_name": "C1_single @ 0.080839",
+          "overall": {
+            "n_rows": 755,
+            "fixed_total": 18,
+            "new_total": 7,
+            "net_error_reduction": 11,
+            "fixed_FP": 16,
+            "new_FP": 1,
+            "delta_FP": -15,
+            "fixed_FN": 2,
+            "new_FN": 6,
+            "delta_FN": 4
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 675,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 80,
+              "fixed_total": 18,
+              "new_total": 7,
+              "net_error_reduction": 11,
+              "fixed_FP": 16,
+              "new_FP": 1,
+              "delta_FP": -15,
+              "fixed_FN": 2,
+              "new_FN": 6,
+              "delta_FN": 4
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        }
+      },
+      "Gemma": {
+        "vs_TwoThr_C1_deployable": {
+          "control_name": "TwoThr_C1 (0.080839/0.5, deployable zero-LLM)",
+          "overall": {
+            "n_rows": 755,
+            "fixed_total": 31,
+            "new_total": 13,
+            "net_error_reduction": 18,
+            "fixed_FP": 23,
+            "new_FP": 0,
+            "delta_FP": -23,
+            "fixed_FN": 8,
+            "new_FN": 13,
+            "delta_FN": 5
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 675,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 80,
+              "fixed_total": 31,
+              "new_total": 13,
+              "net_error_reduction": 18,
+              "fixed_FP": 23,
+              "new_FP": 0,
+              "delta_FP": -23,
+              "fixed_FN": 8,
+              "new_FN": 13,
+              "delta_FN": 5
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_Diagnostic_MaskMatched_C1": {
+          "control_name": "Diagnostic_MaskMatched_C1 (uses LLM validity mask — NOT deployable zero-cost)",
+          "overall": {
+            "n_rows": 755,
+            "fixed_total": 31,
+            "new_total": 13,
+            "net_error_reduction": 18,
+            "fixed_FP": 23,
+            "new_FP": 0,
+            "delta_FP": -23,
+            "fixed_FN": 8,
+            "new_FN": 13,
+            "delta_FN": 5
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 675,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 80,
+              "fixed_total": 31,
+              "new_total": 13,
+              "net_error_reduction": 18,
+              "fixed_FP": 23,
+              "new_FP": 0,
+              "delta_FP": -23,
+              "fixed_FN": 8,
+              "new_FN": 13,
+              "delta_FN": 5
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_C1_single_0.072410": {
+          "control_name": "C1_single @ 0.072410",
+          "overall": {
+            "n_rows": 755,
+            "fixed_total": 30,
+            "new_total": 20,
+            "net_error_reduction": 10,
+            "fixed_FP": 29,
+            "new_FP": 0,
+            "delta_FP": -29,
+            "fixed_FN": 1,
+            "new_FN": 20,
+            "delta_FN": 19
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 675,
+              "fixed_total": 0,
+              "new_total": 2,
+              "net_error_reduction": -2,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 2,
+              "delta_FN": 2
+            },
+            "open_valid": {
+              "n_rows": 80,
+              "fixed_total": 30,
+              "new_total": 18,
+              "net_error_reduction": 12,
+              "fixed_FP": 29,
+              "new_FP": 0,
+              "delta_FP": -29,
+              "fixed_FN": 1,
+              "new_FN": 18,
+              "delta_FN": 17
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_C1_single_0.080839": {
+          "control_name": "C1_single @ 0.080839",
+          "overall": {
+            "n_rows": 755,
+            "fixed_total": 30,
+            "new_total": 18,
+            "net_error_reduction": 12,
+            "fixed_FP": 28,
+            "new_FP": 0,
+            "delta_FP": -28,
+            "fixed_FN": 2,
+            "new_FN": 18,
+            "delta_FN": 16
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 675,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 80,
+              "fixed_total": 30,
+              "new_total": 18,
+              "net_error_reduction": 12,
+              "fixed_FP": 28,
+              "new_FP": 0,
+              "delta_FP": -28,
+              "fixed_FN": 2,
+              "new_FN": 18,
+              "delta_FN": 16
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        }
+      }
+    },
+    "phishval": {
+      "Qwen": {
+        "vs_TwoThr_C1_deployable": {
+          "control_name": "TwoThr_C1 (0.080839/0.5, deployable zero-LLM)",
+          "overall": {
+            "n_rows": 2000,
+            "fixed_total": 84,
+            "new_total": 2,
+            "net_error_reduction": 82,
+            "fixed_FP": 8,
+            "new_FP": 0,
+            "delta_FP": -8,
+            "fixed_FN": 76,
+            "new_FN": 2,
+            "delta_FN": -74
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 1832,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 168,
+              "fixed_total": 84,
+              "new_total": 2,
+              "net_error_reduction": 82,
+              "fixed_FP": 8,
+              "new_FP": 0,
+              "delta_FP": -8,
+              "fixed_FN": 76,
+              "new_FN": 2,
+              "delta_FN": -74
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_Diagnostic_MaskMatched_C1": {
+          "control_name": "Diagnostic_MaskMatched_C1 (uses LLM validity mask — NOT deployable zero-cost)",
+          "overall": {
+            "n_rows": 2000,
+            "fixed_total": 84,
+            "new_total": 2,
+            "net_error_reduction": 82,
+            "fixed_FP": 8,
+            "new_FP": 0,
+            "delta_FP": -8,
+            "fixed_FN": 76,
+            "new_FN": 2,
+            "delta_FN": -74
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 1832,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 168,
+              "fixed_total": 84,
+              "new_total": 2,
+              "net_error_reduction": 82,
+              "fixed_FP": 8,
+              "new_FP": 0,
+              "delta_FP": -8,
+              "fixed_FN": 76,
+              "new_FN": 2,
+              "delta_FN": -74
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_C1_single_0.072410": {
+          "control_name": "C1_single @ 0.072410",
+          "overall": {
+            "n_rows": 2000,
+            "fixed_total": 20,
+            "new_total": 11,
+            "net_error_reduction": 9,
+            "fixed_FP": 17,
+            "new_FP": 0,
+            "delta_FP": -17,
+            "fixed_FN": 3,
+            "new_FN": 11,
+            "delta_FN": 8
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 1832,
+              "fixed_total": 0,
+              "new_total": 8,
+              "net_error_reduction": -8,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 8,
+              "delta_FN": 8
+            },
+            "open_valid": {
+              "n_rows": 168,
+              "fixed_total": 20,
+              "new_total": 3,
+              "net_error_reduction": 17,
+              "fixed_FP": 17,
+              "new_FP": 0,
+              "delta_FP": -17,
+              "fixed_FN": 3,
+              "new_FN": 3,
+              "delta_FN": 0
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_C1_single_0.080839": {
+          "control_name": "C1_single @ 0.080839",
+          "overall": {
+            "n_rows": 2000,
+            "fixed_total": 21,
+            "new_total": 3,
+            "net_error_reduction": 18,
+            "fixed_FP": 16,
+            "new_FP": 0,
+            "delta_FP": -16,
+            "fixed_FN": 5,
+            "new_FN": 3,
+            "delta_FN": -2
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 1832,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 168,
+              "fixed_total": 21,
+              "new_total": 3,
+              "net_error_reduction": 18,
+              "fixed_FP": 16,
+              "new_FP": 0,
+              "delta_FP": -16,
+              "fixed_FN": 5,
+              "new_FN": 3,
+              "delta_FN": -2
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        }
+      },
+      "Gemma": {
+        "vs_TwoThr_C1_deployable": {
+          "control_name": "TwoThr_C1 (0.080839/0.5, deployable zero-LLM)",
+          "overall": {
+            "n_rows": 2000,
+            "fixed_total": 76,
+            "new_total": 3,
+            "net_error_reduction": 73,
+            "fixed_FP": 8,
+            "new_FP": 0,
+            "delta_FP": -8,
+            "fixed_FN": 68,
+            "new_FN": 3,
+            "delta_FN": -65
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 1832,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 168,
+              "fixed_total": 76,
+              "new_total": 3,
+              "net_error_reduction": 73,
+              "fixed_FP": 8,
+              "new_FP": 0,
+              "delta_FP": -8,
+              "fixed_FN": 68,
+              "new_FN": 3,
+              "delta_FN": -65
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_Diagnostic_MaskMatched_C1": {
+          "control_name": "Diagnostic_MaskMatched_C1 (uses LLM validity mask — NOT deployable zero-cost)",
+          "overall": {
+            "n_rows": 2000,
+            "fixed_total": 76,
+            "new_total": 3,
+            "net_error_reduction": 73,
+            "fixed_FP": 8,
+            "new_FP": 0,
+            "delta_FP": -8,
+            "fixed_FN": 68,
+            "new_FN": 3,
+            "delta_FN": -65
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 1832,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 168,
+              "fixed_total": 76,
+              "new_total": 3,
+              "net_error_reduction": 73,
+              "fixed_FP": 8,
+              "new_FP": 0,
+              "delta_FP": -8,
+              "fixed_FN": 68,
+              "new_FN": 3,
+              "delta_FN": -65
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_C1_single_0.072410": {
+          "control_name": "C1_single @ 0.072410",
+          "overall": {
+            "n_rows": 2000,
+            "fixed_total": 20,
+            "new_total": 20,
+            "net_error_reduction": 0,
+            "fixed_FP": 17,
+            "new_FP": 0,
+            "delta_FP": -17,
+            "fixed_FN": 3,
+            "new_FN": 20,
+            "delta_FN": 17
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 1832,
+              "fixed_total": 0,
+              "new_total": 8,
+              "net_error_reduction": -8,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 8,
+              "delta_FN": 8
+            },
+            "open_valid": {
+              "n_rows": 168,
+              "fixed_total": 20,
+              "new_total": 12,
+              "net_error_reduction": 8,
+              "fixed_FP": 17,
+              "new_FP": 0,
+              "delta_FP": -17,
+              "fixed_FN": 3,
+              "new_FN": 12,
+              "delta_FN": 9
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_C1_single_0.080839": {
+          "control_name": "C1_single @ 0.080839",
+          "overall": {
+            "n_rows": 2000,
+            "fixed_total": 21,
+            "new_total": 12,
+            "net_error_reduction": 9,
+            "fixed_FP": 16,
+            "new_FP": 0,
+            "delta_FP": -16,
+            "fixed_FN": 5,
+            "new_FN": 12,
+            "delta_FN": 7
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 1832,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 168,
+              "fixed_total": 21,
+              "new_total": 12,
+              "net_error_reduction": 9,
+              "fixed_FP": 16,
+              "new_FP": 0,
+              "delta_FP": -16,
+              "fixed_FN": 5,
+              "new_FN": 12,
+              "delta_FN": 7
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        }
+      }
+    },
+    "unseen_10035": {
+      "Qwen": {
+        "vs_TwoThr_C1_deployable": {
+          "control_name": "TwoThr_C1 (0.080839/0.5, deployable zero-LLM)",
+          "overall": {
+            "n_rows": 10035,
+            "fixed_total": 58,
+            "new_total": 42,
+            "net_error_reduction": 16,
+            "fixed_FP": 58,
+            "new_FP": 42,
+            "delta_FP": -16,
+            "fixed_FN": 0,
+            "new_FN": 0,
+            "delta_FN": 0
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 9806,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 229,
+              "fixed_total": 58,
+              "new_total": 42,
+              "net_error_reduction": 16,
+              "fixed_FP": 58,
+              "new_FP": 42,
+              "delta_FP": -16,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_Diagnostic_MaskMatched_C1": {
+          "control_name": "Diagnostic_MaskMatched_C1 (uses LLM validity mask — NOT deployable zero-cost)",
+          "overall": {
+            "n_rows": 10035,
+            "fixed_total": 58,
+            "new_total": 42,
+            "net_error_reduction": 16,
+            "fixed_FP": 58,
+            "new_FP": 42,
+            "delta_FP": -16,
+            "fixed_FN": 0,
+            "new_FN": 0,
+            "delta_FN": 0
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 9806,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 229,
+              "fixed_total": 58,
+              "new_total": 42,
+              "net_error_reduction": 16,
+              "fixed_FP": 58,
+              "new_FP": 42,
+              "delta_FP": -16,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_C1_single_0.072410": {
+          "control_name": "C1_single @ 0.072410",
+          "overall": {
+            "n_rows": 10035,
+            "fixed_total": 140,
+            "new_total": 4,
+            "net_error_reduction": 136,
+            "fixed_FP": 140,
+            "new_FP": 4,
+            "delta_FP": -136,
+            "fixed_FN": 0,
+            "new_FN": 0,
+            "delta_FN": 0
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 9806,
+              "fixed_total": 3,
+              "new_total": 0,
+              "net_error_reduction": 3,
+              "fixed_FP": 3,
+              "new_FP": 0,
+              "delta_FP": -3,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 229,
+              "fixed_total": 137,
+              "new_total": 4,
+              "net_error_reduction": 133,
+              "fixed_FP": 137,
+              "new_FP": 4,
+              "delta_FP": -133,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_C1_single_0.080839": {
+          "control_name": "C1_single @ 0.080839",
+          "overall": {
+            "n_rows": 10035,
+            "fixed_total": 133,
+            "new_total": 6,
+            "net_error_reduction": 127,
+            "fixed_FP": 133,
+            "new_FP": 6,
+            "delta_FP": -127,
+            "fixed_FN": 0,
+            "new_FN": 0,
+            "delta_FN": 0
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 9806,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 229,
+              "fixed_total": 133,
+              "new_total": 6,
+              "net_error_reduction": 127,
+              "fixed_FP": 133,
+              "new_FP": 6,
+              "delta_FP": -127,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        }
+      },
+      "Gemma": {
+        "vs_TwoThr_C1_deployable": {
+          "control_name": "TwoThr_C1 (0.080839/0.5, deployable zero-LLM)",
+          "overall": {
+            "n_rows": 10035,
+            "fixed_total": 74,
+            "new_total": 16,
+            "net_error_reduction": 58,
+            "fixed_FP": 74,
+            "new_FP": 16,
+            "delta_FP": -58,
+            "fixed_FN": 0,
+            "new_FN": 0,
+            "delta_FN": 0
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 9806,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 229,
+              "fixed_total": 74,
+              "new_total": 16,
+              "net_error_reduction": 58,
+              "fixed_FP": 74,
+              "new_FP": 16,
+              "delta_FP": -58,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_Diagnostic_MaskMatched_C1": {
+          "control_name": "Diagnostic_MaskMatched_C1 (uses LLM validity mask — NOT deployable zero-cost)",
+          "overall": {
+            "n_rows": 10035,
+            "fixed_total": 74,
+            "new_total": 16,
+            "net_error_reduction": 58,
+            "fixed_FP": 74,
+            "new_FP": 16,
+            "delta_FP": -58,
+            "fixed_FN": 0,
+            "new_FN": 0,
+            "delta_FN": 0
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 9806,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 229,
+              "fixed_total": 74,
+              "new_total": 16,
+              "net_error_reduction": 58,
+              "fixed_FP": 74,
+              "new_FP": 16,
+              "delta_FP": -58,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_C1_single_0.072410": {
+          "control_name": "C1_single @ 0.072410",
+          "overall": {
+            "n_rows": 10035,
+            "fixed_total": 181,
+            "new_total": 3,
+            "net_error_reduction": 178,
+            "fixed_FP": 181,
+            "new_FP": 3,
+            "delta_FP": -178,
+            "fixed_FN": 0,
+            "new_FN": 0,
+            "delta_FN": 0
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 9806,
+              "fixed_total": 3,
+              "new_total": 0,
+              "net_error_reduction": 3,
+              "fixed_FP": 3,
+              "new_FP": 0,
+              "delta_FP": -3,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 229,
+              "fixed_total": 178,
+              "new_total": 3,
+              "net_error_reduction": 175,
+              "fixed_FP": 178,
+              "new_FP": 3,
+              "delta_FP": -175,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        },
+        "vs_C1_single_0.080839": {
+          "control_name": "C1_single @ 0.080839",
+          "overall": {
+            "n_rows": 10035,
+            "fixed_total": 173,
+            "new_total": 4,
+            "net_error_reduction": 169,
+            "fixed_FP": 173,
+            "new_FP": 4,
+            "delta_FP": -169,
+            "fixed_FN": 0,
+            "new_FN": 0,
+            "delta_FN": 0
+          },
+          "by_branch": {
+            "closed": {
+              "n_rows": 9806,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_valid": {
+              "n_rows": 229,
+              "fixed_total": 173,
+              "new_total": 4,
+              "net_error_reduction": 169,
+              "fixed_FP": 173,
+              "new_FP": 4,
+              "delta_FP": -169,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            },
+            "open_fallback": {
+              "n_rows": 0,
+              "fixed_total": 0,
+              "new_total": 0,
+              "net_error_reduction": 0,
+              "fixed_FP": 0,
+              "new_FP": 0,
+              "delta_FP": 0,
+              "fixed_FN": 0,
+              "new_FN": 0,
+              "delta_FN": 0
+            }
+          },
+          "reconciled_with_confusion_matrices": true
+        }
+      }
+    }
+  }
+}

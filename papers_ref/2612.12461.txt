@@ -1,0 +1,3804 @@
+
+===== PAGE 1/22 =====
+Variance-Restored Associative Right-Whitening for
+Continual Low-Rank Adaptation of Large Language Models
+YongShun Wang 1 Yong Ma 2 *
+Abstract
+Rehearsal-free continual low-rank adaptation
+(LoRA) of large language models (LLMs) with
+static backbone merging must curb forgetting
+without eroding foundational skills such as math-
+ematical reasoning. Parameter-space heuristics
+ignore historical input geometry, whereas dense
+input-covariance whitening demands 30.5 GiB of
+persistent state on 8B models and freezes At, lim-
+iting plasticity. We first show that compressing
+historical second moments via rank-k Frequent-
+Directions (FD) triggers a truncated outlier-
+variance trap: repeated shrinkage leaves 64.0%
+to 74.8% of coordinate variance uncaptured in
+wide SwiGLU down proj layers across 15-
+task streams (> 73% even unclipped), exposing
+high-variance residual coordinates under binary
+nullspace or isotropic sketches. We propose VR-
+WHITENLORA, which maintains four shared-
+stream (k + 1)din sketches per block (211.2 MiB
+on Llama-3.1-8B, 147.8× smaller), restores
+uncaptured diagonal residuals via exact post-
+clipping moments into a surrogate-isometric right-
+whitener, and folds whitening into trainable
+weights via associativity in O(rkdin) FLOPs
+(< 16 GiB peak VRAM, ≤0.6% step overhead,
+zero inference cost). On 8B, VR-WHITENLORA
+wins 3/3 Standard CL orders over published
+baselines (77.82%) and anchors the < 24 GiB
+Pareto frontier between TRACE OP (66.08%,
+matching MTL at 65.74%) and post-merge
+GSM8K (66.40%, +39.8 pp over INCLORA
+and +6.2–7.8 pp over un-restored sketches, clos-
+ing half the gap to 30.5 GiB dense whitening),
+while improving 1B/3B GSM8K retention, lift-
+ing Muon to 70.80% GSM8K (+14.4 pp), and
+trading ∼1 pp r = 8 classification plasticity for
+r = 32 stability.
+*Corresponding author.
+1Xiamen University 2RapidAI. Corre-
+spondence to: Yong Ma <Znsoft@163.com>.
+Preprint. Code: github.com/legend91019/VR WhitenLoRA.
+1. Introduction
+Continual
+post-training
+of
+instruction-tuned
+LLMs
+(Grattafiori et al., 2024; Yang et al., 2024a) seeks to
+acquire sequential capabilities without replaying historical
+data, routing by task ID, or inflating latency (Kirkpatrick
+et al., 2017; Wang et al., 2023b). Low-Rank Adaptation
+(LoRA; Hu et al., 2022) fits this setting because updates
+∆Wt =
+α
+r BtAt merge linearly into pretrained weights
+(Wt = Wt−1 + ∆Wt). Yet in decoder LLMs—where
+adaptation concentrates in wide feed-forward layers
+(Biderman et al., 2024) sharing one vocabulary head—
+sequential merging risks both task forgetting and erosion of
+foundational chain-of-thought math reasoning.
+Rehearsal-free continual LoRA faces a trilemma among
+input-geometry awareness, single-GPU memory scalabil-
+ity, and dual-factor plasticity.
+Without input geome-
+try, parameter-space methods split on Llama-3.1-8B
+TRACE: plastic merging collapses GSM8K from 78.0%
+to 26.6%–30.0% (INCLORA; CODYRA, Lu et al., 2026b),
+whereas O(T) orthogonal pools (O-LORA, Wang et al.,
+2023a; cf. SD-LORA, Wu et al., 2025) and 1/
+√
+t scaling
+(SLAO, Qiao & Mahdavi, 2026) retain reasoning at the cost
+of under-fitting target tasks (62.2%–62.4% OP vs. 64.3%
+INCLORA). Input-aware methods curb drift via nullspaces
+(INFLORA; Liang & Li, 2024; SPACE-LORA; Yoo et al.,
+2026) or dense Gram whitening (MLORA; Liu, 2026; BI-
+SECT; Saliencro et al., 2026). Yet O(d2
+in) SwiGLU ma-
+trices (din = 14,336) need 30.5–61 GiB (> 24 GiB GPU),
+while freezing At curbs feature learning (Hayou et al., 2024;
+Ye et al., 2026) and post-step overwrites misalign momen-
+tum (Wang et al., 2026).
+To navigate this trade-off in O(kdin) memory, we estab-
+lish two mechanistic findings in decoder LLMs.
+First,
+rank-k Frequent-Directions (FD; Ghashami et al., 2016)
+triggers a truncated outlier-variance trap, leaving 64.0%
+(t = 1) to 74.8% (t = 14) of coordinate variance uncaptured
+in SwiGLU (Shazeer, 2020) down proj streams (Fig-
+ure 2b); causal permutation and single-stream interventions
+show reasoning protection stems from coordinate-aligned
+residual scaling concentrated in outlier-heavy down proj
+(Dettmers et al., 2022; Sun et al., 2024). Second, controlled
+comparisons across AdamW and polar Muon/NS5 (Liu et al.,
+1
+arXiv:2612.12461v1  [cs.LG]  8 Dec 2026
+
+===== PAGE 2/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+VR-WhitenLoRA
+Variance restoration meets weight-side whitening
+Rehearsal-free continual adaptation
+Task stream
+𝐷1
+𝐷𝑡
+⋯
+Current task only
+Historical statistics
+FD sketch 𝑆<𝑡
+Exact
+moments
+𝑣<𝑡
+4 shared streams / block
+O 𝑘𝑑in  state
+Task t: train adapters
+Per adapted linear layer
+4 input streams: q/k/v | o | gate/up | down
+𝑥
+𝑊𝑡−1
+Frozen backbone
++
+𝑦
+𝐴eff,t
+𝐵𝑡
+𝑟 × 𝑑in
+𝑑out × 𝑟
+𝛼
+𝑟
+Forward activations
+ሚ𝐴𝑡
+②Right-
+whiten
+Weight construction
+History coefficients
+weight
+①Restore
+variance
+Coefficients fixed
+within task
+t = 1: identity
+AdamW
+Trainable: ሚ𝐴𝑡, 𝐵𝑡
+𝛥𝑊𝑡 =
+𝛼
+𝑟 𝐵𝑡 𝐴eff,t
+After training: parameter update
+Low-rank update
+Static merge
+𝑊𝑡−1
+𝛥𝑊𝑡
+𝑊𝑡
++
+𝑊𝑡 = 𝑊𝑡−1  +
+𝛼
+𝑟 𝐵𝑡𝐴eff,t
+Merged backbone
+No extra inference parameters
+No task-ID routing
+One no−grad pass on 𝐷𝑡
+After merge
+Soft−clip + update 𝑆≤𝑡, 𝑣≤𝑡
+𝑊𝑡
+For task t + 1
+1
+Restore discarded variance
+Exact diagonal ǉ𝑣
+Sketch diagonal
+Missing
+diagonal
+energy
+Normalized
+history moments
+𝐹 =
+𝑆<𝑡
+𝑡−1
+ǉ𝑣 =
+𝑣<𝑡
+𝑡−1 𝜌 =
+ǉ𝑣 − diag 𝐹𝑇𝐹
++
+𝐹𝑇𝐹
+Diag 𝜌 + 𝛾01
+෡𝛴
++
+=
+Low-rank second moment
+(rank k)
+Residual diagonal
+(restore variance)
+Covariance approximation
+(with strengthened diagonal)
+FD misses 64.0–74.8% of down-proj variance*
+*Llama-3.1-8B tasks 1–14
+2
+Fold whitening into trainable weights
+𝐴eff,t  = RightWhiten<𝑡ሚ𝐴𝑡
+෨𝐴𝑡
+𝑟 × 𝑑in
+RightWhiten<𝑡
+෨𝑉
+𝜔
+𝑑−1/2
+𝐴eff,t
+𝑟 × 𝑑in
+𝐴eff,t  =
+𝑐ref ሚ𝐴𝑡 −
+ሚ𝐴𝑡෨𝑉Diag 𝜔෨𝑉𝑇 ·  Diag 𝑑−1/2
+Token side
+O 𝑏tok 𝑘 𝑑in
+𝑋
+Associativity
+𝑟 ≪ 𝑏tok
+Same forward map
+and gradients
+෨𝐴𝑡
+Weight side
+O 𝑟 𝑘 𝑑in
+𝑑 =  𝜌 + 𝛾01; 𝛾0  =  0.05 median ǉ𝑣; 𝑐ref  =  median 𝑑
+𝐹 Diag 𝑑−1/2
+ = ෩
+𝑈Diag ǁ𝑠෨𝑉𝑇; 𝜔𝑖 =  1 −
+1 + ǁ𝑠𝑖
+2
+−1/2
+211.2 MiB history state on 8B
+147.8×smaller than dense covariance
+Figure 1. Overview of VR-WHITENLORA. Top: Rehearsal-free adaptation across four shared streams per block (q/k/v, o, gate/up,
+down), training ( eAt, Bt) with AdamW, statically merging ∆Wt = α
+r BtAeff,t with zero inference cost, and updating (S≤t, v≤t) in one
+no-grad pass. (1) Restore variance: Non-negative residual ρ<t = [¯v<t −diag(F⊤
+<tF<t)]+ from exact moments ¯v<t remedies the
+64.0%–74.8% down proj variance dropped by FD. (2) Weight-side folding: Associativity folds RightWhiten<t( eAt) onto [r, din] in
+O(rkdin) FLOPs (211.2 MiB on 8B, 147.8× smaller than dense covariance).
+2025; Sincari et al., 2026; Liu, 2026; Cesista et al., 2026)
+confirm right-whitening lifts both optimizers, whereas QR-
+frozen At and two-sided tangent NS5 collapse (Figure 4).
+We
+propose
+Variance-Restored
+Associative
+Right-
+Whitening (VR-WHITENLORA) (Figure 1). Four shared
+block streams track a T-invariant rank-k FD sketch
+plus an exact post-clipping diagonal second-moment vec-
+tor (211.2 MiB on 8B at k
+= 64).
+At task t, VR-
+WHITENLORA restores diagonal residual ρ<t (Voss et al.,
+2026) into bΣ<t and folds the right-whitener via associativ-
+ity into Aeff,t = RightWhiten<t( eAt) in O(rkdin) FLOPs
+during AdamW training (Loshchilov & Hutter, 2019) and
+static merging. Across 220+ runs on 1B–8B models, our
+contributions are:
+• VR-WHITENLORA, a (k + 1)din right-whitening op-
+erator with exact surrogate isometry (Proposition 3.1),
+O(rkdin) per-step cached folding, 15.78 GiB peak
+VRAM (<24 GiB), ≤0.6% step cost, and zero inference
+cost.
+• 32-layer diagnostics and causal ablations (DIAGONAL-
+ONLY, SHUFFLED-ρ, DOWN-ONLY ρ) calibrating drift
+(ηdrift : 34.95× →0.86; true down proj drift 2.00 →
+0.52→0.37) and ruling out norm/clip/init confounds.
+• Strong 1B/3B/8B retention–plasticity trade-offs: on
+8B, 3/3 Standard CL wins over published baselines
+(77.82%), <24 GiB Pareto-leading 66.08% TRACE OP
+with 66.40% GSM8K (70.80% Muon, +6.2 pp over ISO-
+FD), and +4.06 pp r=32 scaling.
+2. Related Work
+Subspace and Factor-Constrained Continual LoRA.
+Gradient projection began in full-parameter CL (Lopez-
+Paz & Ranzato, 2017; Saha et al., 2021; Liang & Li, 2023).
+In PEFT, orthogonal pools (O-LORA; Wang et al., 2023a;
+CLORA; Lu et al., 2025; SD-LORA; Wu et al., 2025; CL-
+LORA; He et al., 2025) and shared subspaces (SHARE;
+Kaushik et al., 2026) maintain O(Trdin) factors or un-
+merged coefficients, alongside fixed bases (Zhu et al., 2025;
+Wang et al., 2025a), denoising (SLORA; Yang et al., 2026),
+switching (Cheng et al., 2025), and task-free ONLINE-
+LORA (Wei et al., 2025). Input-aware methods freeze At
+in DualGPM complements (INFLORA; Liang & Li, 2024;
+Pham et al., 2026; Qiu et al., 2026; Luo et al., 2026; Li et al.,
+2026a) or size nullspaces via O(d2
+in) Gram/Fisher matri-
+ces with post-step overwrites (SPACE-LORA; Yoo et al.,
+2026), yet adaptive steps leave nullspaces, overwrites mis-
+2
+
+===== PAGE 3/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+align momentum (Wang et al., 2026), and prefix projection
+leaves (din−k) tail variance unscaled (Table 5).
+Continual Merging, Regularization, and System Bound-
+aries.
+Unlike rehearsal buffers (corpus/privacy cost) or
+routed/latent banks (DATA; Liao et al., 2025; PROCL;
+Le & Venkatesh, 2026) altering inference routing, static
+merging preserves base inference (Ilharco et al., 2023;
+Yadav et al., 2023) across rank–forgetting trade-offs (Bi-
+derman et al., 2024; Steele, 2026). Fisher/Laplace penal-
+ties (EWC; Kirkpatrick et al., 2017; EWC-LORA; Zheng
+et al., 2026; LALORA; Sliwa et al., 2025; Qiu et al., 2025;
+Gu et al., 2026b) and PALORA (Li et al., 2026b) need
+≥O(doutdin) state (13.0 GiB) without input covariance,
+while input-agnostic merging (Liu et al., 2026b; Qiao &
+Mahdavi, 2026; Yu et al., 2026; Yin et al., 2026; Zhang
+et al., 2023; Lu et al., 2026b; Liu et al., 2026a) exposes
+GSM8K channels.
+Activation Whitening, Sketching, and Spectral Optimiza-
+tion.
+Prior studies examine LoRA step asymmetry (Hayou
+et al., 2024), single-task whitening (Zhu et al., 2026a),
+frozen-At O(d2
+in) bases (CORDA; Yang et al., 2024b; two-
+sided Fisher FCCA; Ye et al., 2026; TLORA; Lin et al.,
+2026), and dense continual Gram whitening (MLORA; Liu,
+2026; BISECT; Saliencro et al., 2026), where freezing At
+curbs plasticity (Table 3b). Optimizer preconditioning—FD-
+Shampoo (SKETCHY; Feinberg et al., 2023), tangent align-
+ment (LORA-PRO; Wang et al., 2025b; ISO-LORA; Zhu
+et al., 2026b, unlike ISO-FD), dual whitening (ZETA; Chen
+et al., 2026), spectral penalties (Chen & Tan, 2026; Sawada
+& Goyal, 2026; Gu et al., 2026a), and polar Muon (Liu et al.,
+2025; Cesista et al., 2026; Ghosh et al., 2026; Andriianov
+et al., 2026; Anson et al., 2026; Lu et al., 2026a; Sincari
+et al., 2026)—preconditions current-task gradients without
+bounding historical drift I<t(∆Wt). Unlike closed-form
+ridge heads on frozen features (Voss et al., 2026), we couple
+shared-stream FD (Liberty, 2013; Ghashami et al., 2016;
+Luo et al., 2019) with associative O(rkdin) right-whitening
+in trainable (Bt, eAt) across AdamW/Muon.
+3. Preliminaries and Methodology
+3.1. Problem Formulation: Merged Continual LoRA
+Consider a pretrained causal LLM with frozen linear
+weights {W(ℓ,m)
+0
+} across L blocks and 7 projections per
+block m ∈{q, k, v, o, gate, up, down}, adapting sequen-
+tially to tasks T1, . . . , TT with datasets Dt under strict
+rehearsal-free, task-ID-free, and static linear merging con-
+straints (Wang et al., 2023a; Lu et al., 2026b; Qiao & Mah-
+davi, 2026). Entering task t with merged weight Wt−1 ∈
+Rdout×din, LoRA (Hu et al., 2022) trains Bt ∈Rdout×r and
+eAt ∈Rr×din (s = α/r), merging Wt = Wt−1 + ∆Wt
+with ∆Wt = sBtAeff,t. For historical non-padding token
+inputs Xτ ∈RNτ ×din (τ < t) with uncentered second mo-
+ment Σ<t =
+1
+t−1
+Pt−1
+τ=1
+1
+Nτ X⊤
+τ Xτ, mean-squared output
+drift on prior tasks is
+I<t(∆Wt) = Ex∼D<t
+
+∥∆Wtx∥2
+2
+
+= tr
+∆WtΣ<t∆W⊤
+t
+
+.
+(1)
+Row-orthogonality penalties (Wang et al., 2023a) miss
+anisotropic Σ<t, while dense Σ<t (Liu, 2026; Salien-
+cro et al., 2026) needs 31,232 MiB on Llama-3.1-8B
+(din = 14,336), exceeding 24 GiB. Crucially, for bias-free
+projections ∆Wtx, Equation (1) requires the uncentered
+Σ<t identically (centering leaves mean drift ∥∆Wtµ<t∥2
+2
+unconstrained) and carries an Idout output metric rather
+than two-sided Fisher curvature (Ye et al., 2026), so right-
+whitening alone yields exact drift isometry without output
+distortion.
+3.2. The Truncated Outlier-Variance Trap in SwiGLU
+Rank-k Frequent-Directions (FD; Liberty, 2013; Ghashami
+et al., 2016) compresses Σ<t into S<t ∈Rk×din (k ≪din)
+by shrinking buffer singular values via σ2
+i ←max(σ2
+i −
+σ2
+k+1, 0).
+While FD bounds spectral error for F<t =
+S<t/√t −1, gated SwiGLU products (Shazeer, 2020) pro-
+duce heavy-tailed axis-aligned activations (Dettmers et al.,
+2022; Sun et al., 2024).
+Because each truncation sub-
+tracts σ2
+k+1VkV⊤
+k while discarding modes > k, cumulative
+shrinkage in wide down proj (din = 14,336, k = 64)
+leaves 64.0% (t = 1) to 74.8% (t = 14) of diagonal
+variance uncaptured across Orders 4–6 (Figure 2b); offline
+32-layer diagnostics confirm even unclipped streams lose
+73.8% (TRACE) and 73.5% (15-Task) of down proj
+variance (80.7% median; Table 12).
+Binary projection
+(HARD-NULL, eAt(I−VkV⊤
+k )) and isotropic tail whitening
+(ISO-FD, F⊤
+<tF<t + γ0I) give all din −k residual coordi-
+nates unit gain, leaving outlier channels unattenuated.
+3.3. Variance-Restored Associative Right-Whitening
+Shared-Stream Coupling and Streaming Sketching.
+Within each Transformer block, the seven projections share
+only four distinct input activations: attn in (q, k, v),
+o in (o), mlp in (gate, up), and down in (down). Af-
+ter merging task τ, one gradient-free forward pass (skipping
+vocabulary logits) estimates a streaming median token norm
+mτ and soft-clips each valid token xj ∈Rdin as a default
+safeguard against extreme attention-sink spikes (Xiao et al.,
+2024; Sun et al., 2024) (Table 3c):
+˜xj = xj · min
+
+1,
+3 mτ
+∥xj∥2 + ϵ
+
+.
+(2)
+With ϵ = 10−12, each stream updates in one pass (i) a rank-
+k FP32 FD sketch S≤τ ∈Rk×din on normalized clipped
+3
+
+===== PAGE 4/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+15-Task
+AA
+TRACE
+OP
+MMLU
+(Ret.)
+GSM8K
+(CoT)
+20
+30
+40
+50
+60
+70
+80
+90
+Score (%)
+(a) Matched-AdamW 4-Rung
+IncLoRA + AdamW
+Hard-Null (FD-P ⟂) + AdamW
+Iso-FD + AdamW (w/o ρ < t)
+VR-WhitenLoRA (Ours)
+5
+10
+Completed Tasks t −1
+40
+50
+60
+70
+Residual Var. ∑
+j
+ρ < t, j/∑
+j
+̄v < t, j (%)
+(b) Uncaptured FD Variance
+down_proj (SwiGLU Outlier)
+gate/up_proj (MLP In)
+o_proj (Attn Out)
+q/k/v_proj (Attn In)
+0
+2
+4
+6
+8
+TRACE Tasks Merged (t = 0. . 8)
+56
+58
+60
+62
+64
+66
+68
+Held-Out MMLU-mini (%)
+(c) General Capability Retention
+VR-WhitenLoRA (Ours)
+Iso-FD + AdamW (w/o ρ < t)
+Hard-Null (FD-P ⟂) + AdamW
+VR-Frozen-A + Muon
+IncLoRA + AdamW
+Figure 2. Matched-AdamW analysis on Llama-3.1-8B-Instruct. (a) 4-rung ladder (211.2 MiB; O4–O6 & canonical TRACE)
+isolating +6.20–7.80 pp GSM8K gain from ρ<t. (b) 15-Task (O4–O6 mean) uncaptured FD variance (64.00% →74.83%) in
+down proj. (c) MMLU-mini trajectory across canonical TRACE.
+rows and (ii) an FP32 post-clipping second-moment accu-
+mulator v≤τ ←v≤τ−1 +
+1
+Nτ
+PNτ
+j=1(˜xj ⊙˜xj) ∈Rdin
+≥0. On
+Llama-3.1-8B (L=32, k=64), the four stream widths
+are din ∈{4,096, 4,096, 4,096, 14,336} (P4
+s=1 d(s)
+in
+=
+26,624), giving 32×(64+1)×26,624×4 B = 211.25 MiB
+total FP32 state (v≤τ adds 1/k = 1.56%; Section C).
+Diagonal Variance Restoration and Associative Fold-
+ing.
+Before task t ≥2, let F<t = S<t/√t −1 and
+¯v<t = v<t/(t −1). Extending analytic-head variance
+recovery (Voss et al., 2026), we restore the uncaptured diag-
+onal residual (Figure 1, Step 1):
+ρ<t =
+¯v<t −diag(F⊤
+<tF<t)
+
++,
+d<t = ρ<t + γ01,
+D<t = Diag(d<t),
+(3)
+with scale-free damping γ0 = β0 median(¯v<t) (β0 = 0.05)
+and scale-preserving reference cref = median(d<t) (an-
+choring median tail gain to 1 so cross-layer step sizes
+stay calibrated), forming bΣ<t = F⊤
+<tF<t + D<t ≻0
+with diagonal coverage diag(bΣ<t) ≥¯v<t + γ01. Com-
+puting one thin SVD F<tD−1/2
+<t
+= eU<t Diag(˜s<t) eV⊤
+<t
+( eV<t ∈Rdin×k) and ω<t,i = 1 −(1 + ˜s2
+<t,i)−1/2, we fold
+whitening into eAt during training and merging (Figure 1,
+Step 2) via
+RightWhiten<t( eAt)
+= √cref
+ eAt−( eAt eV<t) Diag(ω<t) eV⊤
+<t
+
+D−1/2
+<t
+,
+(4)
+returning eA1 at t = 1. Specializing bΣ<t = F⊤
+<tF<t +
+D<t defines our operator zoo (Table 3a): F<t = 0 yields
+DIAGONAL-ONLY (k = 0); setting ρ<t = 0 (F⊤
+<tF<t +
+αI) recovers any isotropic-ridge Robust FD surrogate (ISO-
+FD at α = γ0, leaving (din −k) tail coordinates at unit
+gain under cref = α), while RFD’s truncated-energy floor
+αRFD = 1
+2 ¯δ<t (Luo et al., 2019) gives ADAPTIVE RFD,
+and ω<t =1, d<t =1 gives HARD-NULL.
+Algorithm 1 VR-WHITENLORA Continual Adaptation
+Require: Pretrained {W0}, tasks {D1, . . . , DT }, r, k =
+64, β0 = 0.05.
+1: Initialize 4 stream sketches (S<1 = ∅, v<1 = 0) per
+block.
+2: for task t = 1, . . . , T do
+3:
+if t ≥2 then
+4:
+Compute ρ<t, d<t, cref (Equation (3)); thin-SVD
+F<tD−1/2
+<t
+for ( eV<t, ω<t, d−1/2
+<t
+).
+5:
+end if
+6:
+Init Bt ←0 and QR-orthonormal eAt ( eAt eA⊤
+t = Ir).
+7:
+for each batch in Dt do
+8:
+Fold whitened Aeff,t ←RightWhiten<t( eAt)
+(Equation (4)); step AdamW on (Bt, eAt).
+9:
+end for
+10:
+Merge Wt
+←
+Wt−1 +
+α
+r BtAeff,t;
+update
+(S≤t, v≤t) via Equation (2).
+11: end for
+Ensure: Merged backbone {WT } with zero extra weights.
+3.4. Isometry Guarantee, Complexity, and Optimization
+Proposition
+3.1
+(Surrogate
+Column-Covariance
+Isometry
+and
+Associativity).
+For
+the
+variance-
+restored surrogate
+bΣ<t
+=
+F⊤
+<tF<t + Diag(d<t)
+(d<t
+>
+0) and W<t
+=
+RightWhiten<t(Idin) in
+Equation (4):
+(1) W<t bΣ<tW⊤
+<t
+=
+crefIdin,
+so
+tr(∆Wt bΣ<t∆W⊤
+t )
+=
+crefs2∥Bt eAt∥2
+F ; and (2) for
+any X
+∈
+Rbtok×din,
+(X RightWhiten<t( eAt)⊤)B⊤
+t
+matches unconstrained LoRA on whitened tokens XW⊤
+<t
+in outputs and gradients while cutting whitening FLOPs
+from O(btokkdin) to O(rkdin) and avoiding O(btokdin)
+activation buffers (proof and true-drift bound in Section A).
+Geometrically, RightWhiten<t scales high-variance coor-
+4
+
+===== PAGE 5/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+dinates by D−1/2
+<t
+and attenuates top-k directions eV<t with-
+out freezing subspaces. On learned TRACE updates (Corol-
+lary A.1, Table 12), off-diagonal tail ratio ∥Eoff∥2/∥Σ<t∥2
+stays ≤9.2% (7.15% down proj), and ρ<t calibrates drift
+ratio ηdrift (34.95×→0.86) while cutting true down proj
+drift (2.00 →0.52 →0.37; 0.32 pp OP from sketch-free
+DENSE-WHITEN-ORACLE). Under AdamW, mj/√vj gives
+uniform O(η) steps in eAt while Aeff,t = eAtW<t retains
+d−1/2
+<t,j damping and weight-decay bounds (Remark A.1). Be-
+cause F<tD−1/2
+<t
+∈R64×din has k ≪din, each thin SVD
+reduces via one FP32 GPU GEMM to a tiny 64 × 64 Gram
+eigensolve (41.9 GFLOPs across all 128 streams, 0.17 s or
+1.3 ms/stream inside the 12.1 s pass on one RTX 6000 Ada),
+while Aeff,t caching keeps step overhead ≤0.6% at zero
+inference cost (Section C).
+4. Experiments
+4.1. Experimental Setup
+Benchmarks and Protocols.
+Following standard proto-
+cols (Wang et al., 2023a; Razdaibiedina et al., 2023; Qiao &
+Mahdavi, 2026; Lu et al., 2026a), we evaluate: (1) Standard
+CL: 4 classification tasks (DBPedia, Amazon, Yahoo,
+AGNews; Zhang et al., 2015) over Orders 1–3 (1,000/task,
+1 ep, mean±SD); (2) 15-Task (Razdaibiedina et al., 2023):
+5 CL, 4 GLUE (Wang et al., 2018), 5 SuperGLUE (Wang
+et al., 2019), and IMDB over Orders 4–6 (1 ep); and (3)
+TRACE (Wang et al., 2023b) across its canonical 8-task
+generative stream ({2,1,3,2,1,2,2,3} ep; Lu et al., 2026b),
+plus held-out 5-shot MMLU (Hendrycks et al., 2021) and
+8-shot CoT GSM8K (Cobbe et al., 2021) post-merge.
+Backbones and Deconfounded Baselines.
+We evaluate
+Llama-3.1-8B-Instruct (Grattafiori et al., 2024),
+Qwen2.5-3B-Instruct (Yang et al., 2024a), and
+Llama-3.2-1B-Instruct (r = 8, α = 16, 7 modules,
+batch 64, static merge) against Zero-Shot, MTL, 30.5 GiB
+DENSE-WHITEN-ORACLE, INCLORA, LORA+ (ηB =
+16ηA; Hayou et al., 2024), INCLORA+Muon (Sincari et al.,
+2026), SLAO (Qiao & Mahdavi, 2026), CODYRA (Lu
+et al., 2026b), and bug-fixed O-LORA (Wang et al., 2023a),
+INFLORA (Liang & Li, 2024), and EWC-LORA (Zheng
+et al., 2026) (Section B, Table 6). LRs are tuned once
+on 10% Tasks 1–2 validation; VR-WHITENLORA fixes
+k = 64, β0 = 0.05 (Section C). Metrics: AA/OP ↑,
+BWT ↑(Lopez-Paz & Ranzato, 2017), Fgt ↓, LA ↑,
+∥∆Wt∥F , and erank2(∆Wt) = (P
+i σ2
+i )2/ P
+i σ4
+i .
+4.2. Main Continual Learning and Retention Results
+Continual Accuracy and Plasticity–Retention Profile.
+In Table 1, VR-WHITENLORA leads all published con-
+tinual baselines on Standard CL with 77.82% and +0.38%
+BWT, winning 3/3 orders (77.50%, 77.86%, 78.11%; Ta-
+ble 7) within 0.84 pp of MTL (78.66%).
+On homoge-
+neous 15-Task at r = 8, damping trades −1.89 pp plas-
+ticity (LA 80.18% vs. 82.07% INCLORA) for +0.43%
+BWT (80.58% AA; reversing at r = 32, Section 4.4).
+On heterogeneous generative TRACE—spanning sum-
+marization, Py150 Python code completion (52.62% re-
+tained vs. 20.39% base, matching MTL at 52.61%), math,
+and simplification (Table 9)—it maintains full plasticity
+(LA 66.51% vs. 65.74% MTL), reaching 66.08% OP and
+0.67% Fgt—leading all < 24 GiB baselines and track-
+ing 30.5 GiB DENSE-WHITEN-ORACLE (66.40%) within
+0.32 pp at 147.8× smaller state (Figure 3b; LORA+ di-
+verges, ∥∆Wt∥F > 33).
+Math Reasoning Retention Across 1B–8B Models.
+Af-
+ter eight TRACE tasks on 8B, input-agnostic and frozen-At
+baselines collapse on GSM8K (11.60% INFLORA, 14.20%
+EWC-LORA, 26.60% INCLORA, 30.00% CODYRA). On
+the <24 GiB frontier (Figure 3a), VR-WHITENLORA pairs
+66.08% TRACE OP with 66.40% GSM8K (+39.80 pp
+over INCLORA, +6.20 pp over ISO-FD, closing 50.8% of
+the DENSE-ORACLE gap), while O-LORA (69.60%) loses
+−3.70 pp OP (62.38%). In Table 2, VR-WHITENLORA
+scales steadily across 1B →8B (Figure 5c), attaining
+#1 BWT on 3B (−0.07%/ −0.47%), near-pretrained 3B
+GSM8K at 72.20% (vs. 72.40% base; +8.80–9.60 pp over
+INCLORA/INFLORA), and 1B GSM8K at 21.80% (re-
+taining 61.9% of the 35.20% base; +3.20–3.60 pp over
+un-restored sketches).
+On QKV-biased Qwen2.5-3B
+(unlike 1B/8B LLaMA), INFLORA leads target accu-
+racy at −9.60 pp GSM8K cost (62.60%), and ρ<t adds
++0.20 pp over ISO-FD (72.00%) despite 72.94% uncap-
+tured down proj variance (Section D): milder outlier
+fragility (INCLORA drops −9.0 pp vs. −51.4 pp on 8B)
+lets rank-64 principal whitening recover 95.6% of the drop,
+leaving 0.40 pp headroom.
+4.3. Deconfounded Ablations and Spectral Geometry
+Robust FD Comparison and Causal Dissection of ρ<t.
+In the operator zoo (Table 3a, Figure 2), un-restored FD
+operators score +0.28 pp higher on TRACE OP (66.36%
+vs. 66.08%; Table 9) by leaving (din −k) tail coordi-
+nates unattenuated, yet fail to protect math reasoning:
+isotropic-ridge surrogates F⊤
+<tF<t + αI drop GSM8K by
+−6.20 pp at small ridge α = γ0 (ISO-FD, 60.20%, Mc-
+Nemar p = 3.7 × 10−4; 1B p < 0.02), while imposing
+Robust FD’s truncated-energy scalar floor αRFD = 1
+2 ¯δ<t
+(ADAPTIVE RFD; Luo et al., 2019) swamps per-channel
+outlier anisotropy and slashes GSM8K by −12.60 pp to
+53.80%. Three causal interventions isolate why coordinate-
+aligned ρ<t succeeds: (1) dropping rank-k FD correla-
+tions (DIAGONAL-ONLY, k = 0) collapses GSM8K by
+5
+
+===== PAGE 6/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+Table 1. Main results on Llama-3.1-8B-Instruct (7 modules, r = 8, α = 16). Std-CL (O1–O3) and 15-Task (O4–O6) show
+mean±SD (Table 7); TRACE (Wang et al., 2023b) reports OP, Fgt, and post-merge MMLU/GSM8K. State: 15-Task end (TRACE in
+Figure 3b, Table 4). †15-Task: Order 4 only. Published <24 GiB top-2: bold/underlined (FD ablations in Table 3a).
+State
+Standard CL (O1–O3)
+15-Task Stream (O4–O6)
+8-Task TRACE
+Post-TRACE Retention
+Method
+(MiB)↓
+AA↑
+BWT↑
+AA↑
+BWT↑
+LA↑
+OP↑
+Fgt↓
+MMLU↑
+GSM8K↑
+Reference bounds & unconstrained > 24 GiB dense-covariance oracle
+Zero-Shot Pretrained
+0.0
+—
+—
+—
+—
+—
+32.52
+0.00
+64.74
+78.00
+Multi-Task Joint (MTL)
+0.0
+78.66
++0.00
+84.75
++0.00
+84.75
+65.74
+0.00
+63.45
+61.40
+DENSE-WHITEN-ORACLE† (30.5 GiB)
+31232.0
+—
+—
+80.92
++1.37
+79.64
+66.40
+0.19
+63.92
+72.40
+Rehearsal-free continual LoRA methods (< 24 GiB single-GPU budget, static merge)
+INCLORA + AdamW
+0.0
+76.32±1.14
+-2.45±1.50
+81.53±1.08
+-0.58±0.42
+82.07±1.17
+64.32
+3.26
+63.68
+26.60
+LORA+ (ηB =16ηA) (Hayou et al., 2024)
+0.0
+45.99±13.26
+-27.14±12.08
+22.53±16.04
+-37.50±21.16
+57.53±6.13
+58.17
+6.70
+59.30
+26.80
+INCLORA + Muon (Sincari et al., 2026)
+0.0
+72.50±2.66
+-4.16±3.82
+80.21±1.55
++0.57±1.60
+79.68±1.87
+63.27
+2.84
+62.16
+56.40
+EWC-LORA (Zheng et al., 2026)
+13312.0
+76.29±1.04
+-2.27±0.81
+81.96±1.35
++0.05±0.16
+81.91±1.25
+65.10
+1.91
+63.63
+14.20
+O-LORA (Wang et al., 2023a)
+570.0
+76.69±0.28
++0.07±0.47
+80.74±1.88
+-1.07±1.51
+81.74±0.79
+62.38
+2.51
+64.85
+69.60
+INFLORA (Liang & Li, 2024)
+1636.1
+74.25±2.52
++0.02±0.49
+78.05±4.21
+-2.67±2.91
+80.55±1.50
+64.79
+0.92
+62.63
+11.60
+SLAO (Qiao & Mahdavi, 2026)
+160.0
+76.35±0.18
+-0.02±0.40
+81.79±0.71
++1.44±0.27
+80.45±0.76
+62.17
+2.90
+63.68
+61.00
+CODYRA (Lu et al., 2026b)
+0.0
+76.25±1.13
+-2.65±1.04
+81.40±1.10
+-0.75±0.11
+82.10±1.11
+64.49
+2.68
+63.63
+30.00
+VR-WHITENLORA (Ours)
+211.2
+77.82±0.30
++0.38±0.14
+80.58±1.14
++0.43±0.90
+80.18±1.27
+66.08
+0.67
+64.15
+66.40
+62
+63
+64
+65
+66
+67
+8-Task TRACE Overall Performance OP (%) ↑
+15
+30
+45
+60
+75
+Post-TRACE Math Reasoning GSM8K (%) ↑
+Pretrained Base GSM8K (78.0%)
+Joint MTL
+← LoRA+ (58.2%, 26.8%)
+(a) Continual Learning vs. Reasoning Retention
+<24 GiB Pareto Frontier
+Iso-FD
+(w/o ρ, 208 MiB)
+Dense-Oracle
+(30.5 GiB)
+VR-WhitenLoRA
+(Ours, 211 MiB)
+O-LoRA
+SLAO
+IncLoRA+Muon
+CoDyRA
+IncLoRA
+EWC-LoRA
+InfLoRA
+0
+50
+200
+1k
+10k
+32k
+Persistent Historical State Memory (MiB, symlog) ↓
+62
+63
+64
+65
+66
+67
+TRACE Overall Performance OP (%)
+(b) 147.8 ×  State Memory Compression Pareto
+24 GiB Cap
+147.8 ×  Smaller State (−0.32 pp)
+Dense-
+Oracle
+(30.5 GiB,
+OOM)
+VR-WhitenLoRA
+(Ours, 211 MiB)
+O-LoRA (304 MiB)
+SLAO
+IncLoRA+Muon (0)
+CoDyRA (0)
+IncLoRA (0)
+EWC-LoRA
+(13 GiB)
+InfLoRA (1.6 GiB)
+Figure 3. Canonical 8-Task TRACE on Llama-3.1-8B-Instruct. (a) OP vs. post-merge GSM8K < 24 GiB Pareto frontier:
+VR-WHITENLORA (211.2 MiB) lifts ISO-FD by +6.20 pp GSM8K, closing 50.8% of the gap to 30.5 GiB DENSE-ORACLE. (b) OP
+vs. persistent state (symlog), compressing 30.5 GiB DENSE-WHITEN-ORACLE by 147.8× (−0.32 pp) under 24 GiB.
+Table 2. Cross-architecture generalization on Qwen2.5-3B-Instruct and scale sweep to Llama-3.2-1B-Instruct (k =
+64, β0 = 0.05; Table 8; continual top-2: bold/underlined). VR-WHITENLORA reaches #1 BWT and 72.20% GSM8K on 3B, and
+retains 61.9% of base GSM8K (21.80% vs. 35.20%; +3.2–3.6 pp over un-restored sketches) on 1B.
+Standard CL (O1–O3)
+15-Task (O4–O6)
+8-Task TRACE
+Post-TRACE Retention
+Backbone
+Method
+AA↑
+BWT↑
+AA↑
+BWT↑
+OP↑
+Fgt↓
+MMLU↑
+GSM8K↑
+Qwen2.5-3B
+Zero-Shot Pretrained
+—
+—
+—
+—
+23.96
+0.00
+63.10
+72.40
+Qwen2.5-3B
+INCLORA + AdamW
+71.31±0.77
+-3.85±0.78
+77.45±0.82
+-2.08±0.82
+56.01
+4.47
+62.98
+63.40
+Qwen2.5-3B
+INCLORA + Muon
+67.74±6.00
+-5.23±3.95
+—
+—
+44.92
+0.25
+63.63
+71.00
+Qwen2.5-3B
+O-LORA
+70.77±0.96
+-3.54±1.92
+—
+—
+55.66
+2.43
+63.22
+65.80
+Qwen2.5-3B
+INFLORA
+73.26±1.19
+-0.85±0.69
+79.02±0.58
+-0.73±0.88
+59.36
+1.09
+63.39
+62.60
+Qwen2.5-3B
+SLAO
+71.29±0.81
+-1.56±1.37
+—
+—
+55.46
+2.83
+63.04
+65.00
+Qwen2.5-3B
+CODYRA
+71.39±0.87
+-3.90±1.12
+—
+—
+55.74
+5.18
+62.87
+63.20
+Qwen2.5-3B
+HARD-NULL (FD-P⊥)
+71.53±0.83
+-0.62±0.34
+75.88±1.58
+-0.63±0.98
+59.61
+0.11
+63.16
+71.40
+Qwen2.5-3B
+ISO-FD (w/o ρ<t)
+71.56±0.76
+-0.58±0.64
+75.90±1.54
+-0.58±0.74
+59.09
+0.22
+62.81
+72.00
+Qwen2.5-3B
+VR-WHITENLORA (Ours)
+71.98±1.13
+-0.07±0.31
+76.10±1.37
+-0.47±0.47
+58.68
+0.41
+62.98
+72.20
+Llama-3.2-1B
+Zero-Shot Pretrained
+—
+—
+—
+—
+21.52
+0.00
+44.97
+35.20
+Llama-3.2-1B
+INCLORA + AdamW
+—
+—
+67.89±1.10
+-2.31±0.19
+47.73
+8.41
+42.87
+14.20
+Llama-3.2-1B
+INFLORA
+—
+—
+66.75±0.46
+-2.04±0.71
+44.58
+2.83
+26.32
+4.40
+Llama-3.2-1B
+HARD-NULL (FD-P⊥)
+—
+—
+68.27±0.91
++0.08±0.62
+55.76
+0.24
+42.34
+18.60
+Llama-3.2-1B
+ISO-FD (w/o ρ<t)
+—
+—
+68.54±0.76
++0.06±0.80
+55.81
+0.40
+42.75
+18.20
+Llama-3.2-1B
+VR-WHITENLORA (Ours)
+—
+—
+68.27±0.94
+-0.21±1.14
+55.54
+0.10
+41.99
+21.80
+6
+
+===== PAGE 7/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+Table 3. Operator zoo, Robust FD (RFD) comparison, causal ρ<t ablations, optimizer swaps, and sweeps on Llama-3.1-8B. Aligned
+ρ<t beats isotropic RFD/ISO-FD (+6.2–12.6 pp GSM8K), lifts AdamW/Muon, and is invariant to β0, cclip, and init.
+15-Task Stream
+8-Task TRACE
+Post-TRACE Retention
+TRACE Geometry
+Operator Zoo / Surrogate bΣ<t = F⊤
+<tF<t + D<t
+AA↑
+BWT↑
+OP↑
+BWT↑
+MMLU↑
+GSM8K↑
+∥∆Wt∥F
+erank2(∆Wt)
+(a) Matched-AdamW spatial operator zoo, Robust FD (RFD) head-to-head, and causal ρ<t interventions (r = 8, k = 64)
+INCLORA (F<t =0, D<t =I, no sketch)
+81.53±1.08
+-0.58±0.42
+64.32
+-3.06
+63.68
+26.60
+5.35
+4.13
+NORM-MATCHED INCLORA (Matched layerwise ∥∆Wt∥F )
+80.70±0.59
+-0.98±1.01
+63.94
+-2.49
+63.68
+33.20
+5.61
+4.12
+DIAGONAL-ONLY (k=0: F<t =0, D<t =Diag(¯v<t+γ01))
+—
+—
+65.19
+-0.89
+63.68
+38.80
+5.59
+4.25
+ADAPTIVE RFD (αRFD = 1
+2 ¯δ<t ridge floor; Luo et al., 2019)
+80.30
++0.22
+66.18
++0.15
+64.09
+53.80
+5.46
+4.39
+HARD-NULL (I−VkV⊤
+k projection, ρ<t =0)
+80.85±1.23
++0.47±1.00
+66.36
++0.21
+63.51
+58.60
+5.47
+4.37
+SHUFFLED-ρ (F⊤
+<tF<t+Diag(π(ρ<t)+γ01))
+—
+—
+66.13
++0.12
+63.80
+58.80
+5.53
+4.41
+ISO-FD (Isotropic ridge F⊤
+<tF<t+γ0I, ρ<t =0)
+80.86±1.13
++0.38±0.85
+66.36
+-0.30
+63.39
+60.20
+5.47
+4.37
+DOWN-ONLY ρ (ρ<t on down proj; γ0I on others)
+—
+—
+66.39
++0.49
+64.39
+63.80
+5.48
+4.34
+VR-WHITENLORA (Ours: F⊤
+<tF<t+Diag(ρ<t+γ01))
+80.58±1.14
++0.43±0.90
+66.08
+-0.50
+64.15
+66.40
+5.61
+4.33
+(b) Controlled optimizer & parameterization comparisons (Muon / NS5 vs. dual-factor right-whitening)
+INCLORA + Muon (Dual-factor, no sketch)
+80.21±1.55
++0.57±1.60
+63.27
+-2.84
+62.16
+56.40
+5.31
+7.30
+VR-WHITEN + Muon (Dual-factor right-whitening)
+—
+—
+64.79
++0.05
+62.92
+70.80
+5.52
+7.27
+VR-FROZEN-A + Muon (Whitened QR frozen At)
+80.28±0.67
++0.60±0.81
+65.20
++0.30
+60.06
+19.20
+1.54
+7.35
+VR-TSLORA (Two-sided tangent NS5)
+81.40±0.90
++0.09±0.63
+44.64
+-10.48
+22.92
+3.80
+3.56
+7.15
+(c) Damping, soft-clipping, and initialization robustness (Order 4 on 15-Task; canonical stream on TRACE)
+VR-WHITENLORA (β0 = 0.01)
+80.26
++1.55
+65.86
+-0.55
+63.80
+66.20
+5.82
+4.32
+VR-WHITENLORA (β0 = 0.20)
+80.26
++1.37
+66.05
++0.03
+63.74
+68.60
+5.51
+4.34
+VR-WHITENLORA (cclip = 1.5, tight clipping)
+—
+—
+66.47
++0.30
+63.98
+66.40
+5.60
+4.33
+VR-WHITENLORA (cclip = 5.0, wide clipping)
+—
+—
+65.97
+-0.41
+64.21
+67.80
+5.61
+4.34
+VR-WHITENLORA (Unclipped cclip →∞, raw F<t & ρ<t)
+—
+—
+65.99
+-0.51
+64.21
+67.60
+5.61
+4.33
+VR-WHITENLORA (Standard Kaiming-Uniform eAt init)
+—
+—
+65.60
++0.20
+63.98
+64.00
+3.57
+3.62
+IncLoRA
+VR-WhitenLoRA
+IncLoRA + Muon
+VR-Whiten + Muon
+VR-Frozen-A + Muon
+VR-TSLoRA (NS5)
+0
+20
+40
+60
+80
+Score (%) ↑
+AdamW
+Polar (Muon / NS5)
+64.3
+66.1
+63.3
+64.8
+65.2
+44.6
+26.6
+66.4
+56.4
+70.8
+19.2
+3.8
+(a) Optimizer Variants on 8B TRACE
+TRACE OP
+Post-TRACE GSM8K
+1
+2
+3
+4
+5
+6
+7
+8
+Singular Mode Index i ∈{1. . 8}
+0.2
+0.3
+0.4
+0.5
+0.6
+0.7
+Normalized σi(ΔWt)/‖ΔWt‖F
+(b) 8B TRACE Singular Spectrum
+VR-WhitenLoRA (Ours) (er=4.3)
+IncLoRA + AdamW (er=4.1)
+VR-Whiten + Muon (er=7.3)
+IncLoRA + Muon (er=7.3)
+VR-Frozen-A + Muon (er=7.4)
+VR-TSLoRA (NS5) (er=7.1)
+1
+2
+3
+4
+Mean Merged Update Norm ‖ΔWt‖F
+0
+1
+2
+3
+4
+5
+6
+15-Task Forgetting Fgt (%) ↓
+CoDyRA
+IncLoRA
+InfLoRA
+Iso-FD
+Norm-Match
+VR-WhitenLoRA
+(c) 15-Task Norm vs. Forgetting
+Figure 4. Controlled optimizer swaps, TRACE spectra, and norm-deconfounding on Llama-3.1-8B. (a) TRACE OP & GSM8K:
+right-whitening lifts both AdamW (66.1%/66.4%) and Muon (64.8%/70.8%), whereas frozen-At QR (19.2% GSM8K) and two-sided
+tangent NS5 (44.6%/3.8%) collapse. (b) TRACE spectra (erank2 = 7.1–7.4 vs. 4.1–4.3). (c) 15-Task ∥∆Wt∥F vs. forgetting.
+−27.60 pp to 38.80% (p = 3.3 × 10−28); (2) permuting
+ρ<t across coordinates (SHUFFLED-ρ) preserves the ex-
+act d<t distribution, cref, and norm (5.53 vs. 5.61) yet
+erases the gain at 58.80% (−7.60 pp, p = 3.2 × 10−5;
+p = 0.43 vs. ISO-FD); and (3) restoring ρ<t only on
+down proj (DOWN-ONLY ρ) reaches 66.39% OP and
+63.80% GSM8K (+3.60 pp over ISO-FD, p = 0.013), re-
+covering 58% of the full gain from one stream.
+Ruling Out Norm Shrinkage and Repository Con-
+founds.
+Layerwise rescaling (NORM-MATCHED IN-
+CLORA, ∥∆Wt∥F = 5.61/3.13; Table 3a, Figure 4c)
+still suffers 3.5× higher 15-Task forgetting (1.88% vs.
+0.54%) and 33.20% GSM8K, ruling out step-size shrink-
+age (Lu et al., 2026b; Liu et al., 2026b). Stripping O-
+LORA’s λ2 penalty and 0.1× LR drop adds +5.58 pp Std-
+CL AA (71.11% →76.69%), and fixing INFLORA’s σ4
+bug adds +2.27 pp (71.98% →74.25%; Table 6), yet VR-
+WHITENLORA (77.82%) leads all clean baselines.
+Optimizer Compatibility and One- vs. Two-Sided
+Whitening.
+In Table 3b and Figure 4a,b, keeping one-
+sided right-whitening fixed while swapping AdamW for
+Muon (VR-WHITEN+Muon) lifts TRACE OP from
+63.27% to 64.79% (BWT −2.84% →+0.05%) and
+GSM8K from 56.40% to 70.80% (+14.40 pp, p = 6.1 ×
+7
+
+===== PAGE 8/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+2
+4
+6
+8
+10 12 14
+Task Stage t
+L1
+L8
+L16
+L24
+L32
+Transformer Depth
+(a) Stale-Sketch Capture Ratio
+4
+8
+16
+32
+LoRA Rank r (k = 64, Order 4)
+78
+79
+80
+81
+82
+83
+15-Task Average Accuracy (%)
+(b) (r, k) Hyperparameter Stability
+VR-WhitenLoRA (Ours) (r)
+IncLoRA + AdamW (r)
+Ours (k, top)
+1B
+(Llama-3.2)
+3B
+(Qwen2.5)
+8B
+(Llama-3.1)
+65
+70
+75
+80
+15-Task Average Accuracy (%)
+(c) Model Scale (k = 64 Fixed)
+VR-WhitenLoRA (Ours)
+Iso-FD + AdamW
+Hard-Null + AdamW
+InfLoRA
+IncLoRA + AdamW
+50
+60
+70
+80
+90
+100
+Capture (%)
+16
+32
+64
+128
+256
+Sketch Rank k (r = 8)
+Figure 5. Stale-sketch capture, capacity scaling, and model scale. (a) Order 4 Task-1 capture 1
+r ∥Q⊤
+<tV1,r∥2
+F across 14 merges on 8B
+(min 87.04%, mean 94.7%). (b) Order 4 k ∈{16..256} and r ∈{4..32} (+4.06 pp at r = 32). (c) 1B→8B scaling (k = 64).
+Table 4.
+Enforced <
+24.0 GiB CUDA cap profile on
+Llama-3.1-8B (RTX 6000 Ada, TRACE, seq len = 1024,
+micro bs=2, cached Aeff,t; Table 11). All 128 FP32 64×din thin
+SVDs take 0.17 s (41.9 GFLOPs) inside the 12.1 s pass.
+Method
+State
+Peak
+Step Sketch
+Infer
+(MiB) (GiB)
+(ms)
+(s) (tok/s)
+Dense Gram (MLORA)
+31232.0 OOM
+—
+—
+—
+INCLORA
+0.0
+15.53 8155.4
+0.0
+282.5
+CODYRA
+0.0
+15.53 8945.7
+0.0
+274.1
+O-LORA
+304.0
+15.58 8374.2
+0.0
+289.0
+INFLORA
+1613.6
+15.44 7695.1
+137.4
+289.3
+VR-WHITENLORA (Ours)
+211.2
+15.78 8147.2
+12.1
+294.9
+10−10) despite a flat spectrum (erank2 = 7.27), show-
+ing right-whitening is optimizer-agnostic. Conversely, QR-
+frozen At strips d−1/2
+<t,j coordinate damping (VR-FROZEN-
+A+Muon; Liu, 2026, 19.20% GSM8K), while two-sided
+tangent whitening (VR-TSLORA; Cesista et al., 2026)
+distorts output coordinates across multi-epoch TRACE
+(44.64% OP, 3.80% GSM8K), empirically confirming
+why one-sided right-whitening suffices for Equation (1).
+Within right-whitening, AdamW leads on target plasticity
+(+1.29 pp OP, +1.76 pp LA, +1.23 pp MMLU), whereas
+Muon trades plasticity for +4.40 pp GSM8K (p = 0.035).
+4.4. Sketch Validity, Clipping, Scaling, and Overhead
+Stale-Sketch Capture, Clipping, and Overhead.
+Across
+14 merges on 8B (Order 4, probed L1–L32), sketches
+keep ≥87.04% Task-1 principal capture (94.7% mean;
+87.20%–94.99% at t=15, Figure 5a), with 384 calibration
+examples capturing 99.95% of top-8 energy (1.54% diago-
+nal error; Table 12). In Table 3c, TRACE OP and GSM8K
+stay flat across β0 ∈[0.01, 0.20] (65.86%–66.08% OP,
+66.20%–68.60% GSM8K), Kaiming init (65.60% OP,
+64.00% GSM8K, p
+=
+0.17), and the full clipping
+sweep cclip ∈{1.5, 3.0, 5.0, ∞} (65.97%–66.47% OP,
+66.40%–67.80% GSM8K, p ≥0.21): notably, computing
+both F<t and ρ<t from unclipped raw activations (cclip →
+∞) yields 65.99% OP and 67.60% GSM8K, ruling out clip-
+ping bias. On 15-Task (Figures 6 and 7), k=16 (55.2 MiB)
+reaches 80.32% AA (Table 10b), and scaling to r = 32
+(Figure 5b) reverses the r = 8 plasticity gap: INCLORA
+drops to 78.22%, while VR-WHITENLORA climbs to
+82.28% (+4.06 pp, BWT = +2.62%). Under a 24.0 GiB
+allocator cap (Table 4), dense Gram OOMs while cached
+VR-WHITENLORA peaks at 15.78 GiB (211.3 MiB cache),
+matches INCLORA step time (8147.2 ms vs. 8155.4 ms;
+≤0.56% at micro bs ∈{4, 8}), updates sketches in 12.1 s
+(0.17 s SVDs; +7.3%–16.7% wall time, 1.06–2.10× faster
+than INFLORA/EWC-LORA, Table 11) at zero inference
+cost (294.9 tok/s).
+5. Conclusion and Limitations
+We proposed VR-WHITENLORA for rehearsal-free merged
+continual LoRA. Coupling four shared-stream FD sketches
+with aligned diagonal restoration (211.2 MiB on 8B) and
+cached O(rkdin) right-whitening wins 3/3 Standard CL
+orders over published baselines, pairs < 24 GiB Pareto-
+leading 8B TRACE OP (66.08%) with 66.40% GSM8K
+(70.80% Muon, +6.2 pp over ISO-FD), and improves
+1B–8B GSM8K retention at zero inference cost.
+Limitations.
+(1) At r = 8 on low-interference streams,
+fixed β0
+=
+0.05 trades ∼1–2 pp plasticity for re-
+tention before preventing r = 32 collapse (+4.06 pp);
+stream-adaptive damping and asymmetric k (k = 64 on
+down proj, smaller k elsewhere) are natural extensions.
+(2) Proposition 3.1 gives exact isometry for bΣ<t (Corol-
+lary A.1, ηdrift = 0.86), bounding layerwise quadratic drift
+rather than hard function-space invariance over long hori-
+zons. (3) Sketches update at task boundaries across Stan-
+dard CL, 15-Task, and TRACE (paired McNemar tests in
+Section 4.3); a ∼12 s t=1 anchor pass or online v<t EMA
+can handle mid-task shifts.
+8
+
+===== PAGE 9/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+Impact Statement
+This paper advances parameter-efficient continual adapta-
+tion of large language models under single-GPU memory
+constraints without storing or replaying raw historical user
+data. Avoiding raw-data replay and preserving pretrained
+reasoning capabilities during sequential domain updates
+can lower both computational energy consumption and di-
+rect data-retention exposure in deployed language systems.
+However, retaining compressed second-moment activation
+sketches does not provide a formal privacy guarantee (such
+as differential privacy), and standard considerations regard-
+ing privacy auditing, responsible deployment, and evalua-
+tion of instruction-tuned language models still apply.
+References
+Andriianov, D., Veprikov, A., and Beznosikov, A. LoRA-
+TSD: Tangent-Space spectral descent for LoRA via
+Muon-Style updates. arXiv preprint arXiv:2609.02734,
+2026. URL https://arxiv.org/abs/2609.0
+2734.
+Anson, B., Houghton, C., and Milsom, E.
+Approxi-
+mate muon with low-rank adapters.
+arXiv preprint
+arXiv:2608.14492, 2026. URL https://arxiv.or
+g/abs/2608.14492.
+Biderman, D., Portes, J., Ortiz, J. J. G., Paul, M., Greengard,
+P., Jennings, C., King, D., Havens, S., Chiley, V., Frankle,
+J., Blakeney, C., and Cunningham, J. P. LoRA learns
+less and forgets less. Transactions on Machine Learning
+Research, 2024. URL https://openreview.net
+/forum?id=aloEru2qCG.
+Cesista, F. L., Crowson, K., Simal, C., and Biderman, S.
+LoRA-Muon: Spectral steepest descent on the Low-Rank
+manifold. arXiv preprint arXiv:2606.12921, 2026. URL
+https://arxiv.org/abs/2606.12921.
+Chen, K., Zhang, S., Liu, Z., Li, L., Sun, Y., Li, Y., Zhang,
+Y., Han, B., Tan, M., and Chen, Q. Zeta: Dual whitening
+for matrix optimization via Coordinate-Adaptive precon-
+ditioning. arXiv preprint arXiv:2606.14187, 2026. URL
+https://arxiv.org/abs/2606.14187.
+Chen, L. and Tan, J. HiP-LoRA: Budgeted spectral plas-
+ticity for robust Low-Rank adaptation. arXiv preprint
+arXiv:2604.17751, 2026. URL https://arxiv.or
+g/abs/2604.17751.
+Cheng, Q., Wan, Y., Wu, L., Hou, C., and Zhang, L.
+Continuous subspace optimization for continual learn-
+ing.
+In Advances in Neural Information Processing
+Systems 38, pp. 17222–17244. Neural Information Pro-
+cessing Systems Foundation, Inc. (NeurIPS), 2025. doi:
+10.52202/085713-0517.
+Cobbe, K., Kosaraju, V., Bavarian, M., Chen, M., Jun, H.,
+Kaiser, L., Plappert, M., Tworek, J., Hilton, J., Nakano,
+R., Hesse, C., and Schulman, J. Training verifiers to solve
+math word problems. arXiv preprint arXiv:2110.14168,
+2021. URL https://arxiv.org/abs/2110.1
+4168.
+Dettmers, T., Lewis, M., Belkada, Y., and Zettlemoyer, L.
+GPT3.int8(): 8-bit matrix multiplication for transformers
+at scale. In Advances in Neural Information Process-
+ing Systems, volume 35, pp. 30318–30332. Curran Asso-
+ciates, Inc., 2022. doi: 10.52202/068431-2198. URL
+https://proceedings.neurips.cc/paper
+_files/paper/2022/file/c3ba4962c05c4
+9636d4c6206a97e9c8a-Paper-Conference
+.pdf.
+Feinberg, V., Chen, X., Sun, Y. J., Anil, R., and Hazan, E.
+Sketchy: Memory-efficient adaptive regularization with
+frequent directions. In Advances in Neural Information
+Processing Systems, volume 36, pp. 75911–75924. Cur-
+ran Associates, Inc., 2023. doi: 10.52202/075280-3316.
+URL https://proceedings.neurips.cc/p
+aper_files/paper/2023/file/ef72fa657
+9401ffff9da246a5014f055-Paper-Confer
+ence.pdf.
+Ghashami, M., Liberty, E., Phillips, J. M., and Woodruff,
+D. P. Frequent directions: Simple and deterministic ma-
+trix sketching. SIAM Journal on Computing, 45(5):1762–
+1792, 2016. doi: 10.1137/15m1009718.
+Ghosh, N., Parshakova, T., and Gower, R. M. PoLoRA: A
+preconditioned orthogonalized LoRA optimizer. arXiv
+preprint arXiv:2607.17620, 2026. URL https://ar
+xiv.org/abs/2607.17620.
+Grattafiori, A., Dubey, A., Jauhri, A., Pandey, A., Kadian,
+A., Al-Dahle, A., Letman, A., Mathur, A., Schelten, A.,
+Vaughan, A., et al. The llama 3 herd of models. arXiv
+preprint arXiv:2407.21783, 2024.
+Gu, H., Luo, M.-L., Zhou, Z.-H., Zhang, H.-C., Zhang, M.-
+L., and Wei, T. Spectral imbalance causes forgetting in
+Low-Rank continual adaptation. In Forty-third Interna-
+tional Conference on Machine Learning, 2026a. URL
+https://openreview.net/forum?id=kqE6
+GjpQTn.
+Gu, K., Cheng, D., Xu, Z., He, L., Xu, D., and Wang,
+N. Modulating merging strengths via joint loss estima-
+tion for LoRA-based continual learning. arXiv preprint
+arXiv:2611.04931, 2026b. URL https://arxiv.or
+g/abs/2611.04931.
+Hayou, S., Ghosh, N., and Yu, B.
+LoRA+: Efficient
+low rank adaptation of large models.
+arXiv preprint
+9
+
+===== PAGE 10/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+arXiv:2402.12354, 2024. URL https://arxiv.or
+g/abs/2402.12354.
+He, J., Duan, Z., and Zhu, F. CL-LoRA: Continual Low-
+Rank adaptation for Rehearsal-Free Class-Incremental
+learning. In 2025 IEEE/CVF Conference on Computer Vi-
+sion and Pattern Recognition (CVPR), pp. 30534–30544.
+IEEE, 2025. doi: 10.1109/cvpr52734.2025.02843.
+Hendrycks, D., Burns, C., Basart, S., Zou, A., Mazeika, M.,
+Song, D., and Steinhardt, J. Measuring massive multitask
+language understanding. In International Conference on
+Learning Representations, 2021. URL https://open
+review.net/forum?id=d7KBjmI3GmQ.
+Hu, E. J., Shen, Y., Wallis, P., Allen-Zhu, Z., Li, Y., Wang,
+S., Wang, L., and Chen, W. LoRA: Low-Rank adaptation
+of large language models. In International Conference
+on Learning Representations, 2022. URL https://op
+enreview.net/forum?id=nZeVKeeFYf9.
+Ilharco, G., Ribeiro, M. T., Wortsman, M., Schmidt, L.,
+Hajishirzi, H., and Farhadi, A. Editing models with task
+arithmetic. In The Eleventh International Conference on
+Learning Representations, 2023. URL https://open
+review.net/forum?id=6t0Kwf8-jrj.
+Kaushik, P., Vaidya, A., Chaudhari, S., Chellappa, R., and
+Yuille, A.
+Shared LoRA subspaces for almost strict
+continual learning. In Computer Vision – ECCV 2026,
+pp. 480–497. Springer Nature Switzerland, 2026. doi:
+10.1007/978-3-032-37574-2 27.
+Kirkpatrick, J., Pascanu, R., Rabinowitz, N., Veness, J., Des-
+jardins, G., Rusu, A. A., Milan, K., Quan, J., Ramalho,
+T., Grabska-Barwinska, A., Hassabis, D., Clopath, C.,
+Kumaran, D., and Hadsell, R. Overcoming catastrophic
+forgetting in neural networks. Proceedings of the Na-
+tional Academy of Sciences, 114(13):3521–3526, 2017.
+doi: 10.1073/pnas.1611835114.
+Le, H. and Venkatesh, S. Continual Fine-Tuning of large
+language models via program memory. In Findings of
+the Association for Computational Linguistics: EMNLP
+2026, pp. 22177–22193. Association for Computational
+Linguistics, 2026. doi: 10.18653/2026.findings-emnlp.
+1048. URL https://aclanthology.org/2026.
+findings-emnlp.1048/.
+Li, L., Qi, L., Tian, Q., and Geng, X. Energy-Structured
+Low-Rank adaptation for continual learning. In Forty-
+third International Conference on Machine Learning,
+2026a. URL https://openreview.net/for
+um?id=4OP391X7Qm.
+Li, Y., Zeng, F., and Tang, H.
+PaLoRA: Paced Low-
+Rank adaptation for continual learning. arXiv preprint
+arXiv:2610.04226, 2026b. URL https://arxiv.or
+g/abs/2610.04226.
+Liang, Y.-S. and Li, W.-J. Adaptive plasticity improvement
+for continual learning. In 2023 IEEE/CVF Conference
+on Computer Vision and Pattern Recognition (CVPR), pp.
+7816–7825. IEEE, 2023. doi: 10.1109/cvpr52729.2023.0
+0755.
+Liang, Y.-S. and Li, W.-J.
+InfLoRA: Interference-Free
+Low-Rank adaptation for continual learning. In 2024
+IEEE/CVF Conference on Computer Vision and Pattern
+Recognition (CVPR), pp. 23638–23647. IEEE, 2024. doi:
+10.1109/cvpr52733.2024.02231.
+Liao, H., He, S., Hao, Y., Zhao, J., and Liu, K. DATA: De-
+composed attention-based task adaptation for Rehearsal-
+Free continual learning. arXiv preprint arXiv:2502.11482,
+2025. URL https://arxiv.org/abs/2502.1
+1482.
+Liberty, E. Simple and deterministic matrix sketching. In
+Proceedings of the 19th ACM SIGKDD international con-
+ference on Knowledge discovery and data mining, pp.
+581–588. ACM, 2013. doi: 10.1145/2487575.2487623.
+Lin, W., Zhang, Y., Dang, J., and Zhang, L.-J. TLoRA:
+Task-aware low rank adaptation of large language models.
+In Proceedings of the 64th Annual Meeting of the Associ-
+ation for Computational Linguistics (Volume 1: Long Pa-
+pers), pp. 29252–29269. Association for Computational
+Linguistics, 2026. doi: 10.18653/v1/2026.acl-long.1348.
+URL https://aclanthology.org/2026.acl-
+long.1348/.
+Liu, J.
+MLoRA: Continual Low-Rank adaptation via
+Relative-Response subspace selection and momentum or-
+thogonalization. arXiv preprint arXiv:2610.02283, 2026.
+URL https://arxiv.org/abs/2610.02283.
+Liu, J., Su, J., Yao, X., Jiang, Z., Lai, G., Du, Y., Qin, Y.,
+Xu, W., Lu, E., Yan, J., et al. Muon is scalable for LLM
+training. arXiv preprint arXiv:2502.16982, 2025.
+Liu, W.-H., Okonkwo, A., Saliencro, T., Desai, R., and
+Lindqvist, M. RASP: Read-All, Sparse-Plasticity contin-
+ual learning in a Stationary-Size LoRA. arXiv preprint
+arXiv:2611.03513, 2026a. URL https://arxiv.or
+g/abs/2611.03513.
+Liu, Y., Sun, Y., Song, S., and Li, J. When the merge co-
+efficient stops mattering: Proximity regularized merg-
+ing for continual LoRA adaptation.
+arXiv preprint
+arXiv:2609.32332, 2026b. URL https://arxiv.
+org/abs/2609.32332.
+10
+
+===== PAGE 11/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+Lopez-Paz, D. and Ranzato, M. A. Gradient episodic mem-
+ory for continual learning. In Advances in Neural Informa-
+tion Processing Systems, volume 30. Curran Associates,
+Inc., 2017. URL https://proceedings.neur
+ips.cc/paper_files/paper/2017/file/f
+87522788a2be2d171666752f97ddebb-Paper.
+pdf.
+Loshchilov, I. and Hutter, F. Decoupled weight decay reg-
+ularization. In International Conference on Learning
+Representations, 2019. URL https://openreview
+.net/forum?id=Bkg6RiCqY7.
+Lu, B., Deng, Z., Zhang, R., Hu, B., Zhao, Y., Tian, Y.,
+Mou, C., Lin, G., and Li, X. Muon-OGD: Muon-based
+spectral orthogonal gradient projection for LLM continual
+learning. arXiv preprint arXiv:2605.08949, 2026a. URL
+https://arxiv.org/abs/2605.08949.
+Lu, H., Zhao, C., Xue, J., Yao, L., Moore, K., and Gong,
+D. Take only what you need: Rank minimization as an
+implicit forgetting regularizer in continual learning. In
+Findings of the Association for Computational Linguis-
+tics: EMNLP 2026, pp. 17078–17105. Association for
+Computational Linguistics, 2026b. doi: 10.18653/2026.
+findings-emnlp.806. URL https://aclanthology
+.org/2026.findings-emnlp.806/.
+Lu, Y., Qian, B., Yuan, C., Jiang, H., and Wang, X. Con-
+trolled Low-Rank adaptation with subspace regularization
+for continued training on large language models. In Pro-
+ceedings of the 63rd Annual Meeting of the Association
+for Computational Linguistics (Volume 1: Long Papers),
+pp. 19165–19181. Association for Computational Lin-
+guistics, 2025. doi: 10.18653/v1/2025.acl-long.940.
+URL https://aclanthology.org/2025.acl-
+long.940/.
+Luo, L., Chen, C., Zhang, Z., Li, W.-J., and Zhang, T. Ro-
+bust frequent directions with application in online learn-
+ing. Journal of Machine Learning Research, 20(45):1–41,
+2019.
+Luo, M.-L., Zhou, Z.-H., Zhang, Y.-L., Wan, Y., Zhang,
+M.-L., and Wei, T. KeepLoRA: Continual learning with
+residual gradient adaptation. In The Fourteenth Interna-
+tional Conference on Learning Representations, 2026.
+URL https://openreview.net/forum?id=
+T3Vc5fkTzV.
+Pham, C. A., Vepakomma, P., and Horv´ath, S. Learning
+in the null space: Small singular values for continual
+learning. In The Third Conference on Parsimony and
+Learning (Proceedings Track), 2026. URL https://
+openreview.net/forum?id=ZFNMp3Zuo7.
+Qiao, F. and Mahdavi, M. Merge before forget: A single
+LoRA continual learning via continual merging. In The
+Fourteenth International Conference on Learning Repre-
+sentations, 2026. URL https://openreview.net
+/forum?id=i1Rj7yU6eF.
+Qiu, H., Zhang, M., Qiao, Z., and Nie, L. Train with pertur-
+bation, infer after merging: A Two-Stage framework for
+continual learning. In Advances in Neural Information
+Processing Systems 38, pp. 111091–111117. Neural Infor-
+mation Processing Systems Foundation, Inc. (NeurIPS),
+2025. doi: 10.52202/085713-3351.
+Qiu, H., Zhang, M., Qiao, Z., Guan, W., Zhang, M., and
+Nie, L. SplitLoRA: Balancing stability and plasticity in
+continual learning through gradient space splitting. In
+The Fourteenth International Conference on Learning
+Representations, 2026. URL https://openreview
+.net/forum?id=Zm1hjXxRQV.
+Razdaibiedina, A., Mao, Y., Hou, R., Khabsa, M., Lewis,
+M., and Almahairi, A. Progressive prompts: Continual
+learning for language models. In The Eleventh Interna-
+tional Conference on Learning Representations, 2023.
+URL https://openreview.net/forum?id=
+UJTgQBc91_.
+Saha, G., Garg, I., and Roy, K. Gradient projection memory
+for continual learning. In International Conference on
+Learning Representations, 2021. URL https://open
+review.net/forum?id=3AOj0RCNC2.
+Saliencro, T., Liu, W.-H., Desai, R., Okonkwo, A., and
+Lindqvist, M.
+BISECT: Bilevel spectral decomposi-
+tion for Low-Rank continual learning. arXiv preprint
+arXiv:2611.03574, 2026. URL https://arxiv.or
+g/abs/2611.03574.
+Sawada, T. and Goyal, K. Maximizing capacity utilization
+of LoRA adapters for mitigating the Learning-Forgetting
+trade-off. arXiv preprint arXiv:2611.17191, 2026. URL
+https://arxiv.org/abs/2611.17191.
+Shazeer, N. GLU variants improve transformer. arXiv
+preprint arXiv:2002.05202, 2020. URL https://ar
+xiv.org/abs/2002.05202.
+Sincari, S. G., Gheorghe, B. A., and Barbalau, A. Muon
+can outperform dedicated continual learning methods.
+arXiv preprint arXiv:2609.24678, 2026. URL https:
+//arxiv.org/abs/2609.24678.
+Sliwa, J., Schneider, F., Hennig, P., and Hernandez-Lobato,
+J. M. Mitigating forgetting in low rank adaptation. arXiv
+preprint arXiv:2512.17720, 2025. URL https://ar
+xiv.org/abs/2512.17720.
+11
+
+===== PAGE 12/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+Steele, B.
+Subspace geometry governs catastrophic
+forgetting in Low-Rank adaptation.
+arXiv preprint
+arXiv:2603.02224, 2026. URL https://arxiv.or
+g/abs/2603.02224.
+Sun, M., Chen, X., Kolter, J. Z., and Liu, Z.
+Massive
+activations in large language models. In First Conference
+on Language Modeling, 2024. URL https://open
+review.net/forum?id=F7aAhfitX6.
+Voss, E., Nomand, P., Hale, M., and Reyes, S. Variance
+restoration over covariance rank: Memory-Budgeted ana-
+lytic continual learning. arXiv preprint arXiv:2611.23040,
+2026. URL https://arxiv.org/abs/2611.2
+3040.
+Wang, A., Singh, A., Michael, J., Hill, F., Levy, O., and
+Bowman, S. R. GLUE: A Multi-Task benchmark and
+analysis platform for natural language understanding.
+In Proceedings of the 2018 EMNLP Workshop Black-
+boxNLP: Analyzing and Interpreting Neural Networks
+for NLP, pp. 353–355. Association for Computational
+Linguistics, 2018. doi: 10.18653/v1/W18-5446. URL
+https://aclanthology.org/W18-5446/.
+Wang, A., Pruksachatkun, Y., Nangia, N., Singh, A.,
+Michael, J., Hill, F., Levy, O., and Bowman, S.
+Su-
+perGLUE: A stickier benchmark for General-Purpose
+language understanding systems. In Advances in Neu-
+ral Information Processing Systems, volume 32. Curran
+Associates, Inc., 2019. URL https://proceeding
+s.neurips.cc/paper_files/paper/2019/
+file/4496bf24afe7fab6f046bf4923da8de
+6-Paper.pdf.
+Wang, X., Chen, T., Ge, Q., Xia, H., Bao, R., Zheng, R.,
+Zhang, Q., Gui, T., and Huang, X. Orthogonal subspace
+learning for language model continual learning. In Find-
+ings of the Association for Computational Linguistics:
+EMNLP 2023, pp. 10658–10671. Association for Com-
+putational Linguistics, 2023a. doi: 10.18653/v1/2023.f
+indings-emnlp.715. URL https://aclanthology
+.org/2023.findings-emnlp.715/.
+Wang, X., Zhang, Y., Chen, T., Gao, S., Jin, S., Yang, X.,
+Xi, Z., Zheng, R., Zou, Y., Gui, T., Zhang, Q., and Huang,
+X. TRACE: A comprehensive benchmark for contin-
+ual learning in large language models. arXiv preprint
+arXiv:2310.06762, 2023b. URL https://arxiv.or
+g/abs/2310.06762.
+Wang, X., Zhuang, Z., and Zhang, Y. PLAN: Proactive
+Low-Rank allocation for continual learning. In 2025
+IEEE/CVF International Conference on Computer Vision
+(ICCV), pp. 2909–2918. IEEE, 2025a. doi: 10.1109/iccv
+51701.2025.00279.
+Wang, Y., Su, J., and Ma, Y. Bilinear optimization diver-
+gence: Diagnosing Factor-Constrained LoRA continual
+learning. arXiv preprint arXiv:2609.23594, 2026. URL
+https://arxiv.org/abs/2609.23594.
+Wang, Z., Liang, J., He, R., Wang, Z., and Tan, T. LoRA-
+Pro: Are Low-Rank adapters properly optimized?
+In
+The Thirteenth International Conference on Learning
+Representations, 2025b. URL https://openrevi
+ew.net/forum?id=gTwRMU3lJ5.
+Wei, X., Li, G., and Marculescu, R. Online-LoRA: Task-
+Free online continual learning via low rank adaptation.
+In 2025 IEEE/CVF Winter Conference on Applications of
+Computer Vision (WACV), pp. 6634–6645. IEEE, 2025.
+doi: 10.1109/wacv61041.2025.00646.
+Wu, Y., Piao, H., Huang, L.-K., Wang, R., Li, W., Pfister,
+H., Meng, D., Ma, K., and Wei, Y. SD-LoRA: Scalable
+decoupled Low-Rank adaptation for class incremental
+learning. In The Thirteenth International Conference on
+Learning Representations, 2025. URL https://open
+review.net/forum?id=5U1rlpX68A.
+Xiao, G., Tian, Y., Chen, B., Han, S., and Lewis, M. Effi-
+cient streaming language models with attention sinks. In
+The Twelfth International Conference on Learning Repre-
+sentations, 2024. URL https://openreview.net
+/forum?id=NG7sS51zVF.
+Yadav, P., Tam, D., Choshen, L., Raffel, C., and Bansal,
+M. TIES-Merging: Resolving interference when merging
+models. In Advances in Neural Information Processing
+Systems, volume 36, pp. 7093–7115. Curran Associates,
+Inc., 2023. doi: 10.52202/075280-0310. URL https:
+//proceedings.neurips.cc/paper_files
+/paper/2023/file/1644c9af28ab7916874
+f6fd6228a9bcf-Paper-Conference.pdf.
+Yang, A., Yang, B., Zhang, B., Hui, B., Zheng, B., Yu, B., Li,
+C., Liu, D., Huang, F., Wei, H., et al. Qwen2.5 technical
+report. arXiv preprint arXiv:2412.15115, 2024a.
+Yang, L., Liao, Y., Wang, Y., and Wang, Y. SLoRA: Bal-
+ancing plasticity and forgetting in large language mod-
+els for continual learning. In Proceedings of the 64th
+Annual Meeting of the Association for Computational
+Linguistics (Volume 1: Long Papers), pp. 5437–5454.
+Association for Computational Linguistics, 2026. doi:
+10.18653/v1/2026.acl-long.247.
+URL https:
+//aclanthology.org/2026.acl-long.247/.
+Yang, Y., Li, X., Zhou, Z., Song, S., Wu, J., Nie, L.,
+and Ghanem, B. CorDA: Context-Oriented decomposi-
+tion adaptation of large language models for Task-Aware
+Parameter-Efficient fine-tuning. In Advances in Neural
+Information Processing Systems, volume 37, pp. 71768–
+71791, 2024b.
+12
+
+===== PAGE 13/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+Ye, W., Shen, Z., Xiao, Z., Ding, Y., Wang, H., and Chen, G.
+Frozen cores need task signal: Fisher-Whitened Cross-
+Covariance for Low-Resource LLM adaptation. In Pro-
+ceedings of the 2026 Conference on Empirical Meth-
+ods in Natural Language Processing, pp. 35114–35131.
+Association for Computational Linguistics, 2026. doi:
+10.18653/2026.emnlp-main.1538. URL https://ac
+lanthology.org/2026.emnlp-main.1538/.
+Yin, H., Wang, H., Luo, Y., Pan, Z., Wang, X., and Yan,
+J. ChainLoRA: Geometry-Preserving task vector merg-
+ing for continual learning in LLMs.
+arXiv preprint
+arXiv:2610.00431, 2026. URL https://arxiv.or
+g/abs/2610.00431.
+Yoo, S., Kim, K., Joo, H., Bang, J., and Kim, H. SPACE-
+LoRA: Allocating Activation-Subspace protection for
+continual learning. arXiv preprint arXiv:2609.34453,
+2026. URL https://arxiv.org/abs/2609.3
+4453.
+Yu, X., Qiu, P., Yang, J., Zhao, X., Dong, X., Zhu, W., Chen,
+X., Ma, W., Liu, X., and He, J. PM-LoRA: Scalable
+continual learning via progressive merging of low rank
+adapters. In The Fortieth Annual Conference on Neural
+Information Processing Systems, 2026.
+Zhang, Q., Chen, M., Bukharin, A., He, P., Cheng, Y.,
+Chen, W., and Zhao, T. Adaptive budget allocation for
+Parameter-Efficient Fine-Tuning. In The Eleventh Inter-
+national Conference on Learning Representations, 2023.
+URL https://openreview.net/forum?id=
+lq62uWRJjiY.
+Zhang, X., Zhao, J., and LeCun, Y. Character-level con-
+volutional networks for text classification. In Advances
+in Neural Information Processing Systems, volume 28.
+Curran Associates, Inc., 2015. URL https://proc
+eedings.neurips.cc/paper_files/paper
+/2015/file/250cf8b51c773f3f8dc8b4be8
+67a9a02-Paper.pdf.
+Zheng, Y., Zhang, Y., van de Weijer, J., van de Ven, G. M.,
+Du, S., Zhang, X., and Tian, Z. Revisiting weight reg-
+ularization for Low-Rank continual learning.
+In The
+Fourteenth International Conference on Learning Repre-
+sentations, 2026. URL https://openreview.net
+/forum?id=pZj2DhfaVD.
+Zhu, H., Zhang, Y., Dong, J., and Koniusz, P. BiLoRA:
+Almost-orthogonal parameter spaces for continual learn-
+ing. In 2025 IEEE/CVF Conference on Computer Vi-
+sion and Pattern Recognition (CVPR), pp. 25613–25622.
+IEEE, 2025. doi: 10.1109/cvpr52734.2025.02385.
+Zhu, Y., Sun, R., Yan, X., Li, Y., Lu, W., and Zhang, Y.
+Mitigating error propagation in Low-Rank approximation
+of large models via Distribution-Aware whitening. In
+Proceedings of the 43rd International Conference on Ma-
+chine Learning, volume 306, pp. 167702–167723. PMLR,
+2026a. URL https://proceedings.mlr.pres
+s/v306/zhu26aq.html.
+Zhu, Z., Du, Z., Chen, X., Lau, T. T.-K., Wu, J., Han, X. Y.,
+Long, Q., and Su, W. Rank-Efficient LoRA via joint
+Tangent-Space optimization under isotropic curvature.
+arXiv preprint arXiv:2609.12123, 2026b. URL https:
+//arxiv.org/abs/2609.12123.
+13
+
+===== PAGE 14/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+A. Proof of Proposition 3.1 and Unified Operator Specializations
+A.1. Proof of Exact Column-Covariance Isometry and Associative Equivalence
+Recall from Section 3.3 that prior to task t ≥2, each shared input stream holds normalized sketch rows F<t =
+1
+√t−1S<t ∈
+Rk×din and strictly positive damped residual diagonal entries d<t = ρ<t + γ01 ∈Rdin
+>0, defining the variance-restored
+historical second-moment estimator
+bΣ<t = F⊤
+<tF<t + Diag(d<t).
+(5)
+Let D<t = Diag(d<t). Factoring D1/2
+<t symmetrically from both sides yields
+bΣ<t = D1/2
+<t
+
+Idin + eF⊤
+<teF<t
+
+D1/2
+<t ,
+eF<t := F<tD−1/2
+<t
+∈Rk×din.
+(6)
+Let eF<t = eU<t Diag(˜s<t) eV⊤
+<t be the thin singular value decomposition of eF<t, where eV<t ∈Rdin×k has orthonormal
+columns ( eV⊤
+<t eV<t = Ik) and ˜s<t = (˜s<t,1, . . . , ˜s<t,k)⊤≥0. Because Idin+eF⊤
+<teF<t = (Idin−eV<t eV⊤
+<t)+ eV<t Diag(1+
+˜s2
+<t) eV⊤
+<t, its unique symmetric inverse square root is
+
+Idin + eF⊤
+<teF<t
+−1/2
+=
+
+Idin −eV<t eV⊤
+<t
+
++ eV<t Diag
+
+(1 + ˜s2
+<t)−1/2
+eV⊤
+<t
+= Idin −eV<t Diag(ω<t) eV⊤
+<t,
+(7)
+where ω<t,i = 1 −(1 + ˜s2
+<t,i)−1/2 ∈[0, 1). By Equation (4), the induced linear right-whitening matrix W<t =
+RightWhiten<t(Idin) is the asymmetric factor
+W<t = √cref
+
+Idin −eV<t Diag(ω<t) eV⊤
+<t
+
+D−1/2
+<t
+.
+(8)
+Part 1 (Exact Column-Covariance Isometry).
+Substituting Equations (6) to (8) directly into W<t bΣ<tW⊤
+<t gives
+W<t bΣ<tW⊤
+<t = cref
+
+Idin + eF⊤
+<teF<t
+−1/2
+D−1/2
+<t
+h
+D1/2
+<t
+
+Idin + eF⊤
+<teF<t
+
+D1/2
+<t
+i
+D−1/2
+<t
+
+Idin + eF⊤
+<teF<t
+−1/2
+= cref Idin.
+(9)
+Note carefully the non-commutativity order: placing D−1/2
+<t
+on the right of (Idin −eV<t Diag(ω<t) eV⊤
+<t) cancels D1/2
+<t
+at the inner interface of W<t bΣ<tW⊤
+<t (numerical verification in FP64 achieves relative Frobenius error < 2 × 10−14).
+Consequently, for ∆Wt = sBt eAtW<t, the variance-restored quadratic drift satisfies
+tr
+
+∆Wt bΣ<t∆W⊤
+t
+
+= s2 tr
+
+Bt eAt
+
+W<t bΣ<tW⊤
+<t
+
+eA⊤
+t B⊤
+t
+
+= cref s2∥Bt eAt∥2
+F .
+(10)
+Part 2 (Forward–Merge Associativity and Complexity).
+For any token activation batch X ∈Rbtok×din (row-wise
+convention), applying unconstrained LoRA to explicitly whitened activations eXwhiten = XW⊤
+<t computes
+∆Y = s
+
+(XW⊤
+<t) eA⊤
+t
+
+B⊤
+t = s
+
+X( eAtW<t)⊤
+B⊤
+t = s
+
+X RightWhiten<t( eAt)⊤
+B⊤
+t .
+(11)
+By linearity and the chain rule, both forward activations ∆Y and parameter gradients (∇BtL, ∇e
+AtL) are algebraically
+identical. Token-side whitening requires O(btokkdin) FLOPs per layer and must store intermediate whitened activations
+of shape [btok, din] across all layers for backpropagation (1.75 GiB for wide SwiGLU layers at btok = 2048). Weight-side
+folding evaluates RightWhiten<t( eAt) on the small [r, din] factor in 4rkdin+O(rdin) = O(rkdin) FLOPs (btok/r = 256×
+fewer whitening FLOPs at btok = 2048, r = 8). Upon task completion, setting Wt ←Wt−1 + sBt RightWhiten<t( eAt)
+absorbs W<t permanently into Wt, yielding zero extra parameters, memory, or latency at inference.
+Corollary A.1 (True Historical Drift Bound and Realized Drift Ratio). Let Σ<t denote the true uncentered historical
+second-moment matrix on the same activation distribution, and define the one-sided maximum relative whitening excess
+ϵ+ := max{0, λmax(bΣ
+−1/2
+<t
+(Σ<t −bΣ<t)bΣ
+−1/2
+<t
+)} ≤ϵ := ∥bΣ
+−1/2
+<t
+(Σ<t −bΣ<t)bΣ
+−1/2
+<t
+∥2. Then Σ<t ⪯(1+ϵ+)bΣ<t, and
+by Proposition 3.1, the realized true-to-surrogate drift ratio ηdrift(∆Wt) := I<t(∆Wt)/ tr(∆Wt bΣ<t∆W⊤
+t ) satisfies
+I<t(∆Wt) = ηdrift(∆Wt) cref s2∥Bt eAt∥2
+F ≤(1 + ϵ+) cref s2∥Bt eAt∥2
+F .
+(12)
+14
+
+===== PAGE 15/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+Proof. By definition of ϵ+, for every vector u ∈Rdin, u⊤bΣ
+−1/2
+<t
+(Σ<t −bΣ<t)bΣ
+−1/2
+<t
+u ≤ϵ+∥u∥2
+2. Substituting u = bΣ
+1/2
+<t z
+yields z⊤Σ<tz ≤(1 + ϵ+)z⊤bΣ<tz, hence Σ<t ⪯(1 + ϵ+)bΣ<t. Taking tr(∆Wt(·)∆W⊤
+t ) and invoking Proposition 3.1
+gives Equation (12).
+This separates three distinct claims and closes the loop empirically (Table 12b,d): (i) exact column-covariance isometry
+holds for the variance-restored surrogate bΣ<t; (ii) across all din = 14,336 directions, worst-case inverse-whitened ϵ+ is
+conservative (20.3–4.06 × 103 across streams at t = 8) because γ−1/2
+0
+amplifies near-zero variance coordinates, whereas
+unwhitened off-diagonal tail residuals Eoff := (Σ<t −F⊤
+<tF<t) −Diag(diag(Σ<t −F⊤
+<tF<t)) remain bounded at
+∥Eoff∥2/∥Σ<t∥2 ∈[0.0378, 0.0915] (0.0715 on final down proj; relative Frobenius error ∥Σ<t −bΣ<t∥F /∥Σ<t∥F =
+0.2294 vs. 0.2612 for ISO-FD), and on actual learned rank-r updates ∆Wt across TRACE, VR-WHITENLORA realizes
+ηdrift(∆Wt) = 0.856 < 1 (0.857 against unclipped Σ<t, vs. 34.948 × /34.951× surrogate underestimation for ISO-FD),
+cutting true unclipped down proj drift from 2.00 (INCLORA) and 0.52 (ISO-FD) to 0.37 (−29% vs. ISO-FD, 5.4×
+below INCLORA) and tracking the sketch-free (Eoff = 0, matched γ0 damping) DENSE-WHITEN-ORACLE within 0.32 pp
+on TRACE OP (Table 1); and (iii) because W<t is invertible for d<t > 0, downstream retention acts through continuous
+optimization geometry rather than restricting the rank-r hypothesis class.
+Remark A.1 (Coupling of AdamW Preconditioning with Residual Diagonal Scaling D−1/2
+<t
+). On coordinates orthogonal to
+the rank-k principal basis eV<t, Equation (4) reduces to pure column scaling Aeff,t,:,j = αj eAt,:,j with αj =
+p
+cref/d<t,j.
+Under plain SGD, both the forward map and the backward gradient ∇e
+At,:,jL = αj∇Aeff,t,:,jL scale by αj, damping
+effective weight steps by α2
+j = cref/d<t,j. Under AdamW, coordinate-wise second-moment normalization mj/(√vj + ϵ)
+cancels αj from the gradient ratio, so AdamW takes nearly uniform O(η) steps in eAt space regardless of d<t,j. Crucially,
+this does not nullify variance-restored protection, for three reasons spanning finite-step and asymptotic regimes: (1) over
+typical continual task horizons (14–42 steps at η = 10−4), uniform O(η) steps in eAt directly realize the isotropic parameter
+envelope assumed in Proposition 3.1, while the forward reparameterization ∆Aeff,t,:,j = αj∆eAt,:,j preserves exact first-
+order d−1/2
+<t,j damping on merged weights; (2) at task start (Bt = 0), multiplying QR-orthonormal eA(0)
+t
+by W<t prevents
+high-variance outlier channels from dominating the initial gradient ∇BtL; and (3) asymptotically over longer horizons
+(where short-horizon decay (1 −ηλ)42 ≈0.99996 at λ = 0.01 accumulates or larger λ is used), decoupled weight decay
+˜as+1 = (1 −ηλ)˜as −ηus (|us| = O(1)) enforces a horizon-independent steady-state bound |˜as| ≤O(1/λ), keeping
+∥Aeff,t,:,j∥2 ≤O(αj
+√r/λ) ∝d−1/2
+<t,j .
+A.2. Unified Operator Specializations for the 4-Rung Causal Ladder
+To eliminate initialization confounds, all trainable-At methods in our benchmark suite (all four rungs in Table 3a, the Table 1
+trainable-At baselines, DENSE-WHITEN-ORACLE, and Task 1 of SLAO) share identical QR-orthonormal initialization
+of eAt (Bt = 0) and execute the same forward/merge pipeline, while frozen-At methods (INFLORA, VR-FROZEN-A)
+and SLAO tasks t ≥2 follow their algorithm-specific bases. DENSE-WHITEN-ORACLE uses the exact same dual-
+factor trainable (Bt, eAt) AdamW rule as VR-WHITENLORA, replacing only the compressed sketch with full 30.5 GiB
+dense eigendecomposition (γ0 = 0.05 median(diag(Σ<t)), cref = median(λi + γ0)). The four ladder rungs specialize
+Equation (4) as follows:
+• Rung 1 (INCLORA): RightWhiten<t( eAt) = eAt (0 MiB state).
+• Rung 2 (HARD-NULL, FD-P⊥): Let Vk ∈Rdin×k denote the right singular vectors of F<t. Setting eV<t = Vk,
+ω<t = 1k, d<t = 1din, and cref = 1 in Equation (4) reduces exactly to eAt(Idin −VkV⊤
+k ).
+• Rung 3 (ISO-FD): Setting ρ<t = 0 gives d<t = γ01din and cref = γ0, applying continuous inverse-square-root
+attenuation along Vk while leaving all din −k orthogonal directions at uniform gain 1.
+• Rung 4 (VR-WHITENLORA): Restoring ρ<t = [¯v<t −diag(F⊤
+<tF<t)]+ across all four shared streams attenuates both
+the rank-k principal subspace and high-variance SwiGLU outlier coordinates in the (din −k) tail.
+• Causal Interventions (Table 3a): DIAGONAL-ONLY (k = 0) sets F<t = 0 and d<t = ¯v<t + γ01 (3.25 MiB state,
+no SVD); SHUFFLED-ρ replaces ρ<t with a coordinate-permuted π(ρ<t) (preserving the exact marginal distribution
+of d<t and cref while breaking outlier alignment); and DOWN-ONLY ρ restores ρ<t exclusively on down in while
+keeping ρ<t = 0 (ISO-FD) on attn in, o in, and mlp in. Replacing QR initialization of eAt with standard PEFT
+15
+
+===== PAGE 16/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+Table 5. Comparison of rehearsal-free, task-ID-free continual LoRA paradigms with zero-overhead static merging (Llama-3.1-8B
+persistent state sizes). T-Invariant: historical state and per-step cost stay O(1) as task count T grows; Input-Cov. Aware: leverages
+historical activation second moments; All-din Variance: scales both top-k principal directions and (din −k) residual coordinates;
+Trainable (Bt, At): avoids freezing At; Momentum-Consistent: differentiable forward parameterization without post-step param-
+eter overwrites (✓: satisfied; △: partial; ×: not satisfied).
+‡SPACE-LORA stores dense input Gram and input-Fisher matrices
+(H<t
+m , F (t)
+m,past ∈Rdin×din) per adapted module.
+Continual LoRA Paradigm (Representative Methods)
+Historical State (8B)
+T-Invariant
+Input-Cov. Aware
+All-din Variance
+Trainable (Bt, At)
+Momentum-Consistent
+Input-Agnostic Merging (SLAO, CHAINLORA, CODYRA; Qiao & Mahdavi, 2026; Yin et al., 2026; Lu et al., 2026b)
+O(1) (0–160 MiB)
+✓
+×
+×
+✓
+✓
+Expanding Pool / Shared Basis (O-LORA, SD-LORA, SHARE; Wang et al., 2023a; Wu et al., 2025; Kaushik et al., 2026)
+O(Trdin) (304→570 MiB)
+×
+×
+×
+✓
+✓
+Weight-Space Regularization (EWC-LORA, LALORA; Zheng et al., 2026; Sliwa et al., 2025)
+O(doutdin) (13.0 GiB)
+✓
+×
+△
+✓
+✓
+Growing Nullspace Projection (INFLORA; Liang & Li, 2024)
+O(k≤T din) (1.6 GiB)
+×
+✓
+×
+×
+✓
+Task-Aware Frozen Core (FCCA, TLORA; Ye et al., 2026; Lin et al., 2026)
+O(d2
+in) (30.5 GiB, single-task)
+✓
+✓
+×
+×
+✓
+Post-Step Hard Projection (SPACE-LORA, WRP; Yoo et al., 2026; Wang et al., 2026)
+O(d2
+in) (>60 GiB, OOM)‡
+✓
+✓
+×
+✓
+×
+Dense Gram Whitening (MLORA/MULORA, BISECT; Liu, 2026; Saliencro et al., 2026)
+O(d2
+in) (30.5 GiB, OOM)
+✓
+✓
+✓
+×
+△
+VR-WHITENLORA (Ours)
+O(kdin) (211.2 MiB)
+✓
+✓
+✓
+✓
+✓
+Table 6. Baseline repository confound isolation on Llama-3.1-8B-Instruct (Standard CL, Orders 1–3 mean±SD). Removing
+O-LORA’s undocumented λ2 norm penalty and 0.1× LR drop adds +5.58 pp AA, and fixing INFLORA’s σ4 DualGPM energy bug
+adds +2.27 pp AA, yet VR-WHITENLORA leads all deconfounded baselines without shrinking ∥∆Wt∥F .
+Implementation
+AA↑
+LA↑
+BWT↑
+∥∆Wt∥F
+O-LORA (Orig. λ2, 0.1× LR)
+71.11±2.23
+71.09
++0.02
+0.86
+O-LORA (Clean protocol)
+76.69±0.28
+76.64
++0.07
+3.57
+INFLORA (Orig. σ4 bug)
+71.98±1.85
+72.76
+-1.05
+1.70
+INFLORA (Clean trace)
+74.25±2.52
+74.23
++0.02
+1.70
+VR-WHITENLORA (Ours)
+77.82±0.30
+77.54
++0.38
+3.89
+Kaiming-Uniform (a =
+√
+5) is also evaluated directly in Table 3c (65.60% OP, 64.00% GSM8K, McNemar
+p = 0.17), ruling out initialization confounds.
+B. Paradigm Taxonomy and Baseline Deconfounding Audit
+Table 5 summarizes how VR-WHITENLORA compares against existing rehearsal-free continual LoRA families across
+historical state complexity, T-invariance, full-coordinate variance coverage, dual-factor trainability, and optimizer momentum
+consistency. During code-level reproduction of prior continual LoRA repositories, we also identified three implementation-
+level confounds that substantially distort raw baseline comparisons (Table 6):
+1. O-LORA (Wang et al., 2023a): Beyond the subspace orthogonality loss λ1
+P
+i<t ∥AiA⊤
+t ∥1, the official training script
+applies an undocumented Frobenius-norm penalty λ2(∥At∥F + ∥Bt∥F ) and reduces the LLaMA learning rate by 10×
+(10−3 →10−4) starting from Task 2, shrinking merged task updates by 4.15× (∥∆Wt∥F = 0.86 vs. 3.57). Removing
+λ2 and maintaining a consistent cross-task learning rate raises Standard CL AA on Llama-3.1-8B from 71.11% to
+76.69% (+5.58 pp).
+2. INFLORA (Liang & Li, 2024): When selecting DualGPM principal components from the second-moment Gram
+matrix Cτ =
+1
+Nτ X⊤
+τ Xτ (whose eigenvalues λi(Cτ) = σi(Xτ)2/Nτ are already squared singular values), the official
+implementation squares the eigenvalues a second time ((S**2).sum()), thresholding fourth-power Frobenius energy
+P
+i σ4
+i rather than variance trace P
+i σ2
+i . Restoring exact trace-energy thresholding improves Standard CL AA from
+71.98% to 74.25% (+2.27 pp).
+3. EWC-LORA (Zheng et al., 2026): An official vision implementation accumulated factors via Acum += At, Bcum +=
+Bt, introducing untrained cross-terms BcumAt + BtAcum. Our clean LLM implementation merges exact task products
+Wt ←Wt−1 + sBtAt and evaluates Proposition 3 of Zheng et al. (2026) in closed form layer-by-layer (∇BtR =
+λs(FW ⊙sBtAt)A⊤
+t , ∇AtR = λsB⊤
+t (FW ⊙sBtAt)) without materializing a 26 GiB second-order autograd graph.
+C. Benchmark Permutations and Implementation Details
+Task Orders.
+We follow the exact task permutations of Wang et al. (2023a) and Razdaibiedina et al. (2023):
+16
+
+===== PAGE 17/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+• Order 1: dbpedia →amazon →yahoo →agnews.
+• Order 2: dbpedia →amazon →agnews →yahoo.
+• Order 3: yahoo →amazon →agnews →dbpedia.
+• Order 4: mnli →cb →wic →copa →qqp →boolqa →rte →imdb →yelp →amazon →sst2 →
+dbpedia →agnews →multirc →yahoo.
+• Order 5: multirc →boolqa →wic →mnli →cb →copa →qqp →rte →imdb →sst2 →dbpedia
+→agnews →yelp →amazon →yahoo.
+• Order 6: yelp →amazon →mnli →cb →copa →qqp →rte →imdb →sst2 →dbpedia →agnews
+→yahoo →multirc →boolqa →wic.
+• TRACE Canonical Stream (Wang et al., 2023b): C-STANCE (2 ep) →FOMC (1 ep) →MeetingBank (3 ep) →
+Py150 (2 ep) →ScienceQA (1 ep) →NumGLUE-cm (2 ep) →NumGLUE-ds (2 ep) →20Minuten (3 ep).
+Evaluation Metrics, TRACE Scoring, and Sample Budgets.
+Let Rt,j ∈[0, 100] denote the test score on task Tj
+evaluated after merging task Tt (1 ≤j ≤t ≤T). Final average accuracy (or overall performance on TRACE) is
+AA/OP =
+1
+T
+PT
+j=1 RT,j, learning plasticity is LA =
+1
+T
+PT
+j=1 Rj,j, backward transfer is BWT =
+1
+T −1
+PT −1
+j=1 (RT,j −
+Rj,j) (Lopez-Paz & Ranzato, 2017), and average forgetting is Fgt =
+1
+T −1
+PT −1
+j=1 max1≤t<T (Rt,j −RT,j). Global
+task update norm is ∥∆Wt∥F = (PL
+ℓ=1
+P7
+m=1 ∥∆W(ℓ,m)
+t
+∥2
+F )1/2 averaged over t = 1, . . . , T, and stale-sketch Task-1
+principal-subspace capture (Figure 5a) at stage t ≥2 is 1
+r∥Q⊤
+<tV(t)
+T1,r∥2
+F across probed layers ℓ∈{1, 8, 16, 24, 32},
+where Q<t ∈Rdin×k is the orthonormal row basis of S<t and V(t)
+T1,r ∈Rdin×r holds the top-r right singular vectors of
+Task-1 activations under merged backbone Wt. Each task uses up to 1,000 training examples (90% train / 10% stratified
+validation; smaller SuperGLUE tasks such as cb, copa, and rte use their full official training splits). Official TRACE
+task metrics (all scaled to [0, 100]) are exact-match accuracy for C-STANCE, FOMC, and ScienceQA (≤16 new tokens),
+ROUGE-L F1 for MeetingBank (≤256 tokens), first-line fuzzy code similarity for Py150 (≤64 tokens), numeric-match
+accuracy for NumGLUE-cm/NumGLUE-ds (≤32 tokens), and sentence-level SARI for 20Minuten (≤192 tokens), all
+decoded greedily (do sample=False). Evaluation caps use up to 500 test examples per task (250 for long-generation
+MeetingBank and 20Minuten). Post-merge general retention evaluates 1,710 5-shot MMLU items (30/subject × 57)
+via single-forward next-token log-likelihood argmax over {" A", " B", " C", " D"}, 456 MMLU-mini trajectory
+items (8/subject × 57), and 500 8-shot CoT GSM8K problems (max source len = 1024, standard 8-shot Chain-of-
+Thought exemplars) under deterministic single-path greedy decoding (pass@1, do sample=False, temperature = 0,
+no nucleus/top-k sampling or self-consistency) with max new tokens = 256, early stopping on "\nQuestion:" /
+"\n\nQ:" or completed "####" answer lines, and exact numeric matching on the number parsed after "####" (falling
+back to the final numeric token if "####" is omitted).
+Streaming Sketching, Per-Step Leaf Caching, and Memory Accounting.
+At the end of each task τ, the no-grad sketch
+pass subsamples up to 384 training examples (at the convergence knee capturing 99.95% of top-8 subspace energy and
+1.54% relative diagonal error vs. Ncal = 900; Table 12c) and skips the vocabulary lm head. To keep estimation strictly
+single-pass, each stream buffers the first ≥1,024 valid tokens to compute the task norm median mτ, retroactively clips
+and ingests those buffered tokens via Equation (2), and applies the same mτ to all remaining tokens in the pass. Within
+those examples, the coordinate second-moment vector vτ accumulates all valid clipped tokens (normalized by Nfull),
+whereas the FD sketch Sτ subsamples up to 160 valid tokens per batch (normalized by √Nsub), flushing accumulated
+chunks whenever the buffer reaches 2,048 rows via thin SVD and merging the 2k-row concatenation [S<τ; Sτ] back
+to rank k at task end; finite-sample discrepancy between Nfull and Nsub also motivates the non-negative clamp [·]+ in
+Equation (3), yielding diag(bΣ<t) = max(¯v<t, diag(F⊤
+<tF<t)) + γ01 ≥¯v<t + γ01. Across all 128 shared streams
+on Llama-3.1-8B (k = 64), constructing the cached whitening operators via thin SVD requires 41.93 GFLOPs and
+executes in 167.3 ms total (1.38% of the 12.1 s fused batch = 8, max src = 896 boundary pass in Table 4; across full
+training streams in Table 11, boundary passes average 12.6–15.6 s/task on Standard CL/15-Task and 22.8 s/task on
+seq len = 1024 TRACE, accounting for the +7.3%–16.7% end-to-end wall-clock difference over INCLORA, whereas
+Table 12c’s 27.18 s reflects a standalone 128-hook diagnostic pass padded at batch = 16). During gradient-accumulated
+or activation-checkpointed training, eAt is invariant across micro-batches within one optimizer step: evaluating Aeff,t =
+RightWhiten<t( eAt) once per step as a detached leaf tensor and backpropagating accumulated ∇Aeff,tL once prior to
+17
+
+===== PAGE 18/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+opt.step() preserves exact FP32 gradients (verified to < 5 × 10−7 max difference) while eliminating redundant
+micro-batch matmuls (Table 4). On Llama-3.1-8B (L = 32 blocks, k = 64), the four shared streams have input
+widths din ∈{4,096 (attn in), 4,096 (o in), 4,096 (mlp in), 14,336 (down in)} (P4
+s=1 d(s)
+in = 26,624), so FP32
+(4 B) persistent storage of (S<t, v<t) is 32 × 65 × 26,624 × 4 B = 211.25 MiB (113.75 MiB for down in and 32.50 MiB
+for each 4,096-wide stream); live within-task cached whitening operators ( eV<t, ω<t, d−1/2
+<t
+) occupy 211.28 MiB, and
+temporary 64 × 64 Gram thin-SVD workspace at task boundaries is < 25 MiB, all accounted for inside the 15.78 GiB
+training peak VRAM under the 24.0 GiB cap in Table 4.
+Hyperparameter Summary.
+All experiments run in BF16 precision (with FP32 LoRA parameters and FP32 sketches)
+on an NVIDIA RTX 6000 Ada (48 GB; enforced 24.0 GiB CUDA allocator cap for Table 4). Each dataset’s training split
+is partitioned into 90% train and 10% stratified IID validation with test splits strictly isolated (for reproducibility, data
+partitioning/subsampling and adapter initialization use deterministic seeds 2026 and 42). Across all methods, effective
+batch size is 64, weight decay is 0.01, maximum sequence length is 512 on Standard CL/15-Task and 1024 on TRACE,
+and cross-entropy loss is normalized by total valid supervised tokens per effective batch so gradient accumulation is
+invariant to micro-batch size. Standard AdamW continual LoRA methods share a calibrated base learning rate (10−4 on
+Llama-3.1-8B from {10−4, 2 × 10−4, 5 × 10−4}; calibrated once from {10−4, 2 × 10−4} on Tasks 1–2 IID validation
+for 3B/1B), while heterogeneous optimizer families (LORA+ ηB = 16ηA in {5 × 10−5, 10−4, 2 × 10−4} and Muon/NS5
+variants in {5 × 10−4, 10−3, 3 × 10−3}) calibrate once on the same Tasks 1–2 IID validation split. For LORA+, validation
+selects ηA = 10−4 on Standard CL/15-Task and the lowest grid point ηA = 5×10−5 (ηB = 8×10−4) on TRACE; even at
+the grid lower bound ηA = 5×10−5, 16× Bt step amplification compounds across sequential merges to ∥∆Wt∥F = 33.35
+on TRACE (44.79–48.18 on 15-Task/Standard CL), inducing sequential overwrite drift within the shared LR grid. Method
+constants follow official defaults: O-LORA λ1 = 0.5, EWC-LORA λ = 104, CODYRA 50% dense warmup with
+κmax = 0.005, INFLORA DualGPM threshold 0.95 →0.99, and VR-WHITENLORA k = 64, β0 = 0.05, cclip = 3.0.
+D. Complete Per-Order and Per-Task Breakdowns, Sweeps, Wall-Clock Timings, and Task
+Matrices
+Tables 7 and 8 report complete per-order accuracies and backward transfer across Orders 1–3 (Standard CL) and Orders
+4–6 (15-Task) on Llama-3.1-8B-Instruct, Qwen2.5-3B-Instruct, and Llama-3.2-1B-Instruct, while
+Table 9 provides the complete per-task final score breakdown (R8,1, . . . , R8,8) and diagonal plasticity (LA) across the
+8-task TRACE generative stream on Llama-3.1-8B-Instruct, including all causal mechanism, optimizer, and
+robustness variants. On item-paired post-TRACE GSM8K evaluation (n = 500 shared problems, 10,000 paired bootstrap
+resamples and exact two-sided McNemar test), restoring ρ<t on Llama-3.1-8B improves over ISO-FD by +6.20 pp
+(95% CI [+3.00, +9.40] pp, 52 vs. 21 discordant items, p = 3.71 × 10−4), over HARD-NULL by +7.80 pp (95% CI
+[+4.60, +11.20] pp, 57 vs. 18, p = 7.24 × 10−6), over DIAGONAL-ONLY (k = 0) by +27.60 pp (157 vs. 19, p =
+3.29 × 10−28), and over SHUFFLED-ρ by +7.60 pp (60 vs. 22, p = 3.23 × 10−5, whereas SHUFFLED-ρ and ISO-FD
+show no difference at 25 vs. 32, p = 0.427). Restoring ρ<t solely on down proj (DOWN-ONLY ρ) improves over
+ISO-FD by +3.60 pp (33 vs. 15, p = 0.0133), while dual-factor VR-WHITEN+Muon improves over INCLORA+Muon
+by +14.40 pp (105 vs. 33, p = 6.09 × 10−10) and over VR-WHITEN+AdamW by +4.40 pp (61 vs. 39, p = 0.0352). By
+contrast, varying cclip ∈{1.5, 5.0, ∞} (p ≥0.21), β0 ∈{0.01, 0.20} (p ≥0.061, all p < 4 × 10−4 over ISO-FD), or
+Kaiming-Uniform initialization (38 vs. 26, p = 0.169) shows no statistically significant GSM8K degradation relative
+to the default configuration. Parallel gains hold on Llama-3.2-1B (+3.60 pp vs. ISO-FD, p = 0.0079; +3.20 pp vs.
+HARD-NULL, p = 0.0139) and over INCLORA/INFLORA on Qwen2.5-3B (+8.80–9.60 pp, p < 2 × 10−4, whereas
+VR-WHITENLORA 72.20% and ISO-FD 72.00% tie at 21 vs. 20 discordant items near the 72.40% pretrained ceiling).
+Table 10 details the full sweep over LoRA rank r ∈{4, 8, 16, 32}, sketch rank k ∈{16, 32, 64, 128, 256}, and auxiliary
+schedule/clipping variants; Table 11 reports standard-batch step latencies and end-to-end wall-clock times across Standard
+CL, 15-Task, and TRACE; and Table 12 summarizes the offline 32-layer dense second-moment diagnostics across
+clipping modes, realized drift ratios, calibration sample budgets, and all four shared block streams (attn in, o in,
+mlp in, down in). On cross-scale residual telemetry, SwiGLU down proj uncaptured FD variance reaches 72.94% on
+Qwen2.5-3B TRACE (75.93%–76.95% on 15-Task) and 70.84% on Llama-3.2-1B TRACE (70.34%–73.30% on
+15-Task). Finally, Figure 6 visualizes the 15 × 15 lower-triangular accuracy difference matrices on Order 4, and Figure 7
+shows the cumulative 15-Task accuracy trajectory on Order 4 (full 15 × 15 evaluation).
+18
+
+===== PAGE 19/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+Table 7. Complete per-order Average Accuracy (AA, %) and Backward Transfer (BWT, %) across Standard CL (Orders 1–3) and
+15-Task (Orders 4–6) on Llama-3.1-8B-Instruct. Top-2 in the main < 24 GiB continual block are bold/underlined: VR-
+WHITENLORA wins all 3/3 Standard CL orders over published baselines, while internal un-restored sketch ablations (HARD-NULL,
+ISO-FD; bottom block) trade lower Std-CL BWT (+0.09%/ + 0.16% vs. +0.38%) and −6.20–7.80 pp GSM8K (Table 3a) for
++0.15–0.19 pp AA.
+Standard CL Benchmark (O1–O3)
+15-Task Long-Sequence Benchmark (O4–O6)
+Method
+Order 1
+Order 2
+Order 3
+Avg. AA
+BWT
+Order 4
+Order 5
+Order 6
+Avg. AA
+BWT
+Multi-Task Joint (MTL)
+78.66
+—
+—
+78.66
++0.00
+84.75
+—
+—
+84.75
++0.00
+DENSE-WHITEN-ORACLE (30.5 GiB)
+—
+—
+—
+—
+—
+80.92
+—
+—
+80.92
++1.37
+INCLORA + AdamW
+76.95
+77.00
+75.00
+76.32±1.14
+-2.45±1.50
+81.43
+82.66
+80.51
+81.53±1.08
+-0.58±0.42
+LORA+ (ηB =16ηA)
+32.57
+59.07
+46.34
+45.99±13.26
+-27.14±12.08
+12.61
+41.03
+13.93
+22.53±16.04
+-37.50±21.16
+INCLORA + Muon
+70.69
+75.55
+71.24
+72.50±2.66
+-4.16±3.82
+81.79
+80.14
+78.70
+80.21±1.55
++0.57±1.60
+EWC-LORA
+77.05
+76.70
+75.10
+76.29±1.04
+-2.27±0.81
+81.42
+83.49
+80.95
+81.96±1.35
++0.05±0.16
+O-LORA
+76.40
+76.70
+76.95
+76.69±0.28
++0.07±0.47
+81.64
+82.00
+78.58
+80.74±1.88
+-1.07±1.51
+INFLORA
+72.85
+72.75
+77.15
+74.25±2.52
++0.02±0.49
+81.22
+79.67
+73.27
+78.05±4.21
+-2.67±2.91
+SLAO
+76.40
+76.50
+76.15
+76.35±0.18
+-0.02±0.40
+81.18
+82.57
+81.63
+81.79±0.71
++1.44±0.27
+CODYRA
+76.90
+76.90
+74.95
+76.25±1.13
+-2.65±1.04
+81.01
+82.64
+80.54
+81.40±1.10
+-0.75±0.11
+VR-WHITENLORA (Ours)
+77.50
+77.86
+78.11
+77.82±0.30
++0.38±0.14
+80.30
+81.83
+79.61
+80.58±1.14
++0.43±0.90
+Internal matched-AdamW un-restored sketch ablations (208.0 MiB state; Rungs 2–3 vs. Ours above, Table 3a)
+Rung 2: HARD-NULL (FD-P⊥) + AdamW
+78.06
+78.11
+77.86
+78.01±0.13
++0.09±0.43
+80.46
+82.23
+79.85
+80.85±1.23
++0.47±1.00
+Rung 3: ISO-FD (w/o ρ<t) + AdamW
+78.01
+78.21
+77.71
+77.97±0.25
++0.16±0.21
+80.49
+82.13
+79.96
+80.86±1.13
++0.38±0.85
+Table 8.
+Per-order Average Accuracy (AA, %) breakdown across Orders 1–3 (Standard CL) and Orders 4–6 (15-Task) on
+Qwen2.5-3B-Instruct and Llama-3.2-1B-Instruct.
+Standard CL Benchmark
+15-Task Long-Sequence Benchmark
+Backbone
+Method
+Order 1
+Order 2
+Order 3
+Avg.
+Order 4
+Order 5
+Order 6
+Avg.
+Qwen2.5-3B
+INCLORA + AdamW
+72.19
+70.94
+70.79
+71.31±0.77
+77.73
+78.09
+76.52
+77.45±0.82
+Qwen2.5-3B
+INCLORA + Muon
+60.82
+70.84
+71.54
+67.74±6.00
+—
+—
+—
+—
+Qwen2.5-3B
+O-LORA
+71.49
+69.69
+71.14
+70.77±0.96
+—
+—
+—
+—
+Qwen2.5-3B
+INFLORA
+73.90
+74.00
+71.89
+73.26±1.19
+78.66
+79.69
+78.71
+79.02±0.58
+Qwen2.5-3B
+SLAO
+72.14
+71.19
+70.54
+71.29±0.81
+—
+—
+—
+—
+Qwen2.5-3B
+CODYRA
+72.39
+70.89
+70.89
+71.39±0.87
+—
+—
+—
+—
+Qwen2.5-3B
+HARD-NULL (FD-P⊥)
+70.59
+72.19
+71.79
+71.53±0.83
+76.85
+76.73
+74.06
+75.88±1.58
+Qwen2.5-3B
+ISO-FD (w/o ρ<t)
+70.69
+71.89
+72.09
+71.56±0.76
+76.93
+76.64
+74.13
+75.90±1.54
+Qwen2.5-3B
+VR-WHITENLORA (Ours)
+70.79
+73.05
+72.09
+71.98±1.13
+77.25
+76.46
+74.58
+76.10±1.37
+Llama-3.2-1B
+INCLORA + AdamW
+—
+—
+—
+—
+67.78
+66.86
+69.05
+67.89±1.10
+Llama-3.2-1B
+INFLORA
+—
+—
+—
+—
+66.97
+66.21
+67.06
+66.75±0.46
+Llama-3.2-1B
+HARD-NULL (FD-P⊥)
+—
+—
+—
+—
+68.34
+67.33
+69.15
+68.27±0.91
+Llama-3.2-1B
+ISO-FD (w/o ρ<t)
+—
+—
+—
+—
+68.76
+67.70
+69.17
+68.54±0.76
+Llama-3.2-1B
+VR-WHITENLORA (Ours)
+—
+—
+—
+—
+68.86
+67.19
+68.78
+68.27±0.94
+19
+
+===== PAGE 20/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+Table 9. Complete per-task final performance (R8,j, %), diagonal learning plasticity (LA↑), and overall score (OP↑) across the
+canonical 8-Task TRACE generative stream on Llama-3.1-8B-Instruct. Top-2 in the main < 24 GiB continual block are
+bold/underlined. Whereas O-LORA and SLAO retain GSM8K partly by under-fitting long-generation MeetingBank (44.28% and
+42.84%), VR-WHITENLORA maintains full generative plasticity (LA = 66.51%, 59.99% on MeetingBank) alongside 66.08% OP.
+Final Per-Task Score R8,j After Merging All 8 TRACE Tasks (%)
+Stream Summary
+Method
+C-STANCE
+FOMC
+MeetBank
+Py150
+SciQA
+Num-cm
+Num-ds
+20Min
+LA↑
+OP↑
+Zero-Shot Pretrained
+55.91
+48.99
+11.88
+20.39
+23.05
+11.11
+20.00
+68.81
+32.52
+32.52
+Multi-Task Joint (MTL)
+54.71
+61.69
+63.68
+52.61
+89.18
+75.31
+58.77
+69.94
+65.74
+65.74
+DENSE-WHITEN-ORACLE (30.5 GiB)
+54.51
+65.32
+60.12
+52.82
+91.38
+76.54
+60.62
+69.89
+66.38
+66.40
+INCLORA + AdamW
+51.50
+68.75
+54.41
+53.34
+88.58
+66.67
+61.54
+69.74
+67.00
+64.32
+LORA+ (ηB =16ηA)
+36.27
+64.72
+37.37
+50.76
+85.77
+61.73
+59.38
+69.32
+62.47
+58.17
+INCLORA + Muon
+52.30
+63.91
+55.77
+52.59
+82.77
+71.60
+57.54
+69.64
+65.75
+63.27
+EWC-LORA
+52.71
+67.54
+55.06
+53.02
+89.78
+74.07
+58.77
+69.85
+66.77
+65.10
+O-LORA
+49.70
+65.32
+44.28
+51.90
+89.58
+71.60
+56.92
+69.72
+64.32
+62.38
+INFLORA
+50.90
+64.92
+62.60
+52.50
+90.98
+71.60
+55.08
+69.71
+65.59
+64.79
+SLAO
+51.50
+63.31
+42.84
+52.18
+88.58
+71.60
+57.85
+69.47
+63.72
+62.17
+CODYRA
+51.70
+69.15
+55.67
+52.34
+89.18
+67.90
+60.31
+69.68
+66.61
+64.49
+VR-WHITENLORA (Ours)
+54.11
+65.93
+59.99
+52.62
+90.38
+74.07
+61.54
+69.97
+66.51
+66.08
+Causal mechanism, optimizer, and robustness variants (3.2–211.2 MiB state; see Table 3a–c)
+DIAGONAL-ONLY (k=0, 3.2 MiB)
+50.30
+67.54
+60.02
+52.79
+89.98
+70.37
+60.62
+69.94
+65.97
+65.19
+Rung 2: HARD-NULL (FD-P⊥)
+54.11
+65.93
+60.97
+52.80
+90.78
+75.31
+60.92
+70.09
+66.18
+66.36
+SHUFFLED-ρ (π(ρ<t))
+53.31
+65.73
+60.08
+53.42
+90.78
+75.31
+60.31
+70.12
+66.02
+66.13
+Rung 3: ISO-FD (w/o ρ<t)
+54.31
+65.52
+60.09
+53.01
+90.38
+76.54
+60.92
+70.13
+66.62
+66.36
+DOWN-ONLY ρ (down proj only)
+55.51
+66.53
+59.33
+52.55
+90.38
+76.54
+60.31
+69.98
+65.96
+66.39
+VR-WHITEN + Muon (Dual-factor)
+54.91
+64.72
+56.35
+52.42
+90.38
+70.37
+59.38
+69.82
+64.75
+64.79
+VR-FROZEN-A + Muon
+52.51
+68.35
+60.34
+51.23
+87.58
+74.07
+57.85
+69.69
+64.94
+65.20
+VR-TSLORA (Tangent NS5)
+8.82
+0.40
+58.57
+51.10
+42.89
+66.67
+58.77
+69.89
+53.81
+44.64
+VR-WHITENLORA (Unclipped cclip →∞)
+54.51
+66.13
+59.97
+52.62
+90.58
+72.84
+61.23
+70.03
+66.44
+65.99
+VR-WHITENLORA (Kaiming-Uniform init)
+55.11
+65.52
+60.84
+51.16
+91.78
+70.37
+60.00
+70.01
+65.43
+65.60
+Table 10. Adapter rank r capacity scaling and Frequent-Directions sketch rank k sensitivity on Llama-3.1-8B-Instruct (15-
+Task Order 4). At r = 32 (fixed α/r = 2, shared LR), unconstrained INCLORA degrades across both plasticity and forgetting
+(AA : 82.27% →78.22%, LA : 82.36% →78.73%, Fgt : 0.90% →2.56%), whereas VR-WHITENLORA scales steadily across
+r = 8 →32 to 82.28% (+4.06 pp lead at r = 32, BWT = +2.62%, Fgt = 0.44%).
+Sweep Setting
+State (MiB)
+AA↑
+LA↑
+BWT↑
+Fgt↓
+∥∆Wt∥F
+erank2(∆Wt)
+(a) Adapter rank r ∈{4, 8, 16, 32} capacity scaling at fixed α/r = 2, k = 64
+INCLORA + AdamW (r = 4)
+0.0
+80.65
+80.08
++0.61
+1.67
+2.24
+2.81
+VR-WHITENLORA (r = 4)
+211.2
+80.77
+79.56
++1.29
+0.57
+2.55
+2.91
+INCLORA + AdamW (r = 8)
+0.0
+81.43
+81.52
+-0.10
+1.52
+2.80
+4.27
+VR-WHITENLORA (r = 8, default)
+211.2
+80.30
+79.01
++1.38
+0.36
+3.22
+4.61
+INCLORA + AdamW (r = 16)
+0.0
+82.27
+82.36
+-0.10
+0.90
+3.76
+5.96
+VR-WHITENLORA (r = 16)
+211.2
+81.21
+80.85
++0.39
+0.87
+4.01
+7.07
+INCLORA + AdamW (r = 32)
+0.0
+78.22
+78.73
+-0.55
+2.56
+5.16
+7.46
+VR-WHITENLORA (r = 32)
+211.2
+82.28
+79.84
++2.62
+0.44
+5.43
+10.07
+(b) Sketch rank k ∈{16, 32, 64, 128, 256} sensitivity at fixed r = 8, β0 = 0.05
+VR-WHITENLORA (k = 16)
+55.2
+80.32
+80.10
++0.23
+1.03
+3.11
+4.64
+VR-WHITENLORA (k = 32)
+107.2
+79.52
+79.61
+-0.09
+1.09
+3.16
+4.64
+VR-WHITENLORA (k = 64, default)
+211.2
+80.30
+79.01
++1.38
+0.36
+3.22
+4.61
+VR-WHITENLORA (k = 128)
+419.2
+80.47
+79.20
++1.36
+0.23
+3.26
+4.57
+VR-WHITENLORA (k = 256)
+835.2
+80.96
+79.49
++1.57
+0.34
+3.27
+4.56
+(c) Auxiliary schedule, RFD floor, and soft-clipping ablations (15-Task Order 4 / O4–O6 or canonical 8-Task TRACE)
+INCLORA + Muon (1/
+√
+t decay, 15-Task O4–O6)
+0.0
+78.76±0.60
+77.88±1.65
++0.95±1.37
+0.76±0.36
+1.05±0.01
+7.07±0.08
+VR-WHITENLORA (Adaptive RFD floor; Luo et al., 2019, 15-Task O4)
+211.2
+80.30
+80.10
++0.22
+1.09
+3.03
+4.62
+VR-WHITENLORA (Adaptive RFD floor; Luo et al., 2019, TRACE; GSM8K 53.80%)
+211.2
+66.18
+66.05
++0.15
+0.38
+5.46
+4.39
+VR-WHITENLORA (Pos-0 <bos> unclipped, 15-Task O4)
+211.2
+80.26
+78.78
++1.59
+0.21
+3.22
+4.62
+VR-WHITENLORA (Pos-0 <bos> unclipped, TRACE; GSM8K 65.80%)
+211.2
+66.26
+66.61
+-0.40
+0.59
+5.60
+4.34
+VR-WHITENLORA (cclip = 1.5, TRACE; GSM8K 66.40%)
+211.2
+66.47
+66.21
++0.30
+0.29
+5.60
+4.33
+VR-WHITENLORA (cclip = 5.0, TRACE; GSM8K 67.80%)
+211.2
+65.97
+66.33
+-0.41
+0.58
+5.61
+4.34
+20
+
+===== PAGE 21/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+Table 11.
+Standard-batch step latency and end-to-end full-stream wall-clock runtime on Llama-3.1-8B-Instruct (48 GB
+RTX 6000 Ada, effective batch size 64). Complementing the constrained micro bs = 2 checkpointed profile in Table 4 (where
+per-step Aeff,t leaf caching matches INCLORA within 0.1%), standard-batch training (Std-CL and 15-Task at micro bs = 8; TRACE
+at micro bs = 4) incurs ≤0.56% step-time overhead relative to INCLORA (−0.53% to +0.56%), while finishing 1.06–1.67× faster
+end-to-end than INFLORA and 1.39–2.10× faster than EWC-LORA. 15-Task reports matched diag last orders (Order 5 / Order 6;
+Order 4 includes full 15 × 15 matrix evaluation). TRACE wall time for INCLORA and VR-WHITENLORA includes 9 intermediate
+MMLU-mini trajectory probes.
+Std-CL (O1–O3 Avg.)
+15-Task (Order 5)
+15-Task (Order 6)
+8-Task TRACE
+Method
+Step (ms)
+Wall (s)
+Step (ms)
+Wall (s)
+Step (ms)
+Wall (s)
+Step (ms)
+Wall (s)
+INCLORA + AdamW
+4094.1
+377.9
+3741.7
+1350.6
+3651.8
+1368.9
+4405.5
+3944.4
+O-LORA
+4114.1
+381.2
+3817.0
+1361.7
+3723.8
+1381.4
+4446.6
+3492.0
+INFLORA
+4093.3
+703.9
+3746.1
+2612.6
+3674.0
+2656.3
+4380.0
+4463.3
+EWC-LORA
+6294.0
+804.0
+5951.5
+3276.3
+5786.2
+3350.1
+6552.4
+5863.1
+VR-WHITENLORA (Ours)
+4072.3
+421.9
+3762.5
+1566.6
+3666.6
+1597.1
+4408.3
+4230.5
+Table 12. Offline 32-layer dense second-moment diagnostics on Llama-3.1-8B-Instruct (terminal stream statistics across all
+32 blocks on frozen base activations, complementing the online 5-probe-layer trajectory across Orders 4–6 in Figure 2b): (a) pre- vs.
+post-clipping uncaptured FD coordinate variance across k ∈{16..256} on 8-Task TRACE (T = 8) and 15-Task Order 4 (T = 15); (b)
+realized historical drift ratio ηdrift(∆Wt) (Corollary A.1) and unclipped drift against boundary-accumulated dense Σ<t across probed
+layers (L1, L8, L16, L24, L32; Tasks 2–4); (c) calibration sample knee Ncal ∈{64..900} (standalone 128-hook diagnostic pass
+at batch = 16, vs. 12.1 s fused batch = 8 pass in Table 4); and (d) 4-stream 32-layer surrogate fidelity at k = 64, including off-diagonal
+tail spectral ratio ∥Eoff∥2/∥Σ<t∥2.
+(a) 32-layer uncaptured FD coordinate variance (P
+j ρ<T,j/ P
+j ¯v<T,j, %): 3× token-norm soft-clipping vs. unclipped (cclip →∞)
+TRACE down proj
+TRACE gate/up proj
+15-Task down proj
+15-Task gate/up proj
+Sketch Rank & Clipping Mode
+Mean±SD
+Median
+Mean±SD
+Median
+Mean±SD
+Median
+Mean±SD
+Median
+k = 16 (3× clipped)
+87.41±7.87
+89.67
+85.57±3.38
+84.73
+86.95±9.10
+89.97
+85.82±3.40
+85.34
+Unclipped (cclip →∞, k = 16)
+83.00±19.39
+89.68
+85.53±3.33
+84.74
+82.49±20.00
+89.98
+85.80±3.39
+85.27
+k = 32 (3× clipped)
+83.17±8.92
+86.02
+80.89±3.17
+80.20
+83.10±9.47
+86.41
+80.91±3.43
+80.40
+k = 64 (Default, 3× clipped)
+77.56±9.43
+80.76
+73.98±2.96
+73.68
+77.39±9.71
+80.67
+74.09±2.85
+73.84
+Unclipped (cclip →∞, k = 64)
+73.81±18.42
+80.71
+74.01±2.98
+73.71
+73.51±18.78
+80.62
+74.08±2.83
+73.77
+k = 128 (3× clipped)
+71.20±9.60
+74.23
+66.56±2.72
+66.34
+70.29±9.93
+73.47
+65.94±2.40
+66.20
+k = 256 (3× clipped)
+64.09±9.35
+67.09
+58.64±2.36
+58.73
+62.42±10.09
+65.27
+57.27±2.43
+57.12
+Unclipped (cclip →∞, k = 256)
+61.04±16.40
+67.09
+58.59±2.37
+58.76
+59.48±16.52
+65.15
+57.26±2.46
+56.96
+(b) Realized true-to-surrogate drift ratio ηdrift(∆Wt) (Corollary A.1) and unclipped historical drift across learned TRACE updates
+Method
+ηdrift (Clipped Σ<t)
+ηraw
+drift (Unclipped Σ<t)
+True Drift (All Modules)↓
+True Drift (down proj)↓
+Rung 1: INCLORA + AdamW
+—
+—
+1.77
+2.00
+Rung 2: HARD-NULL (FD-P⊥)
+—
+—
+0.46
+0.52
+Rung 3: ISO-FD (w/o ρ<t)
+34.948×
+34.951×
+0.46
+0.52
+Rung 4: VR-WHITENLORA (Ours)
+0.856×
+0.857×
+0.35
+0.37
+(c) Post-task sketch calibration sample budget knee Ncal ∈{64, 128, 256, 384, 900} across all 32 layers (vs. full Ncal = 900 reference)
+Calibration Examples Ncal
+32-Layer Pass Time (s)↓
+Top-8 Subspace Capture (%)↑
+Diag. v Rel. ℓ2 Err. (%)↓
+Whitener Op. Fro. Err. (%)↓
+Ncal = 64
+3.85
+99.42
+4.17
+6.02
+Ncal = 128
+9.65
+99.81
+3.04
+3.83
+Ncal = 256
+18.60
+99.92
+1.91
+2.62
+Ncal = 384 (Default knee)
+27.18
+99.95
+1.54
+1.84
+Ncal = 900 (Full train split)
+62.10
+100.00
+0.00
+0.00
+(d) Full 4-stream 32-layer uncaptured FD variance (%), off-diagonal tail spectral ratio, and surrogate relative Frobenius error (k = 64, TRACE t = 8)
+Shared Input Stream (din)
+TRACE Mean±SD
+[Min, Max]
+15-Task Mean±SD
+Median
+Off-Diag. Tail Spec. Ratio↓
+VR Rel. Fro.↓
+Iso-FD Rel. Fro.↓
+attn in (q/k/v, 4,096)
+60.79±5.45
+[37.34, 67.49]
+58.98±5.80
+59.94
+0.0378
+0.1104
+0.1465
+o in (o proj, 4,096)
+59.77±7.15
+[35.68, 70.74]
+57.84±8.02
+57.99
+0.0915
+0.1626
+0.1879
+mlp in (gate/up, 4,096)
+73.98±2.96
+[67.61, 80.97]
+74.09±2.85
+73.84
+0.0826
+0.2584
+0.2922
+down in (down proj, 14,336)
+77.56±9.43
+[39.67, 84.75]
+77.39±9.71
+80.67
+0.0715
+0.2294
+0.2612
+21
+
+===== PAGE 22/22 =====
+Variance-Restored Right-Whitening for Continual Low-Rank LLM Adaptation
+mnli
+cb
+wic
+copa
+qqp
+boolqa
+rte
+imdb
+yelp
+amazon
+sst2
+dbpedia
+agnews
+multirc
+yahoo
+Evaluated Task j
+mnli
+cb
+wic
+copa
+qqp
+boolqa
+rte
+imdb
+yelp
+amazon
+sst2
+dbpedia
+agnews
+multirc
+yahoo
+After Learning Task t
+(a) ΔRt, j: VR-WhitenLoRA − IncLoRA
+mnli
+cb
+wic
+copa
+qqp
+boolqa
+rte
+imdb
+yelp
+amazon
+sst2
+dbpedia
+agnews
+multirc
+yahoo
+Evaluated Task j
+mnli
+cb
+wic
+copa
+qqp
+boolqa
+rte
+imdb
+yelp
+amazon
+sst2
+dbpedia
+agnews
+multirc
+yahoo
+After Learning Task t
+(b) ΔRt, j: VR-WhitenLoRA − InfLoRA
+−15
+−10
+−5
+0
+5
+10
+15
+Accuracy Gain (pp)
+−20
+−10
+0
+10
+20
+Accuracy Gain (pp)
+Figure 6. Fine-grained 15 × 15 lower-triangular accuracy difference heatmaps (ROurs
+t,j −RBaseline
+t,j
+, %) across 15-Task Order 4 on
+Llama-3.1-8B-Instruct (RdBu r: red indicates positive gain by VR-WHITENLORA, blue indicates negative difference). (a)
+VR-WHITENLORA vs. INCLORA: strong red anti-forgetting bands persist down early columns (wic, mnli, qqp), alongside mild
+r = 8 plasticity trade-offs on small NLI datasets (cb, rte). (b) VR-WHITENLORA vs. INFLORA: > +20 pp sustained plasticity gain
+on wic.
+1
+3
+5
+7
+9
+11
+13
+15
+Continual Task Stage t (15-Task Stream)
+65.0
+67.5
+70.0
+72.5
+75.0
+77.5
+80.0
+82.5
+Cumulative Average Accuracy At (%)
+15-Task Cumulative Accuracy Trajectory (Order 4, r = 8)
+Dense-Whiten-Oracle (30.5 GiB)
+VR-WhitenLoRA (Ours)
+Iso-FD + AdamW (w/o ρ < t)
+Hard-Null (FD-P ⟂) + AdamW
+CoDyRA
+InfLoRA
+IncLoRA + AdamW
+Figure 7. Cumulative 15-Task average accuracy trajectory At (t = 1, . . . , 15 across Order 4, full 15 × 15 matrix evaluation at
+r = 8, k = 64; Orders 5–6 use diag last, Table 7) on Llama-3.1-8B-Instruct. VR-WHITENLORA (211.2 MiB) closely
+tracks the 30.5 GiB DENSE-WHITEN-ORACLE throughout the 15-task stream while avoiding INFLORA’s frozen-At plasticity drop.
+22

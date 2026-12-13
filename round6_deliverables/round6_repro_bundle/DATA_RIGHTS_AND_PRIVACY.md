@@ -1,0 +1,8 @@
+# Rà soát quyền chia sẻ dữ liệu và rủi ro tái nhận dạng (R01)
+
+1. **Nguyên tắc loại bỏ nội dung:** Không có văn bản email (`text_canonical`), thân thư, tiêu đề, địa chỉ gửi/nhận, đường dẫn tệp `.eml` gốc, câu trích dẫn giải thích (`spans`), mã `row_id` gốc hay `cluster_group_id` gốc nào trong gói này. Mã cụm được ánh xạ lại thành mã giả tuần tự độc lập cho từng tập (`INT_00001...`, `PL_00001...`, `PV_00001...`, `UN_00001...`).
+2. **Quyền chia sẻ theo nguồn dữ liệu:**
+   - **PhishPLENS v1.0** (`Zenodo 23579138`): công khai học thuật trên Zenodo; gói này chỉ chứa điểm dự đoán và siêu dữ liệu thô do mô hình nhóm 16 tạo ra, không phân phối lại tệp `.eml` gốc.
+   - **PhishVal v3** (`Zenodo 23954793`): công khai trên Zenodo; gói này chỉ chứa điểm dự đoán và cờ nguồn thô (`generated_v3` vs `original_v1`).
+   - **Tập nội bộ (`18.575`) & `8-LLM âm` (`10.035`):** hợp nhất từ các tập công khai/học thuật (CEAS, Enron, Nazario, SpamAssassin, Anti-PLUTO, PhishFuzzer). Do nhóm `private_manual` trong PhishFuzzer mang tính nhạy cảm cấu trúc, gói này loại bỏ hoàn toàn văn bản và mã gốc; nếu tạp chí yêu cầu hạn chế chia sẻ cả điểm dự đoán cho nhóm nội bộ, có thể phân phối công khai riêng phần `PhishPLENS` + `PhishVal v3` và giữ bảng nội bộ theo hình thức truy cập có kiểm soát cho phản biện.
+3. **Rủi ro tái nhận dạng còn lại:** Bằng cách giữ cột `c1_prob` (số thực 64-bit) và `source_stratum`, một người đã nắm sẵn tập gốc Zenodo và chạy đúng checkpoint `C1` có thể khớp lại chỉ số dòng với tập công khai (điều này là cần thiết cho khả năng kiểm chứng độc lập trên dữ liệu công khai và không tiết lộ thêm PII mới vì nguồn Zenodo đã công khai). Không có dữ liệu cá nhân riêng tư nào của thành viên nhóm được đưa vào gói.
