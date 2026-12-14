@@ -1,8 +1,23 @@
 # Báo cáo Hiện trạng Nghiên cứu & Chẩn đoán Kiến trúc — Nhóm 16 (Phishing Detection Q1)
 
-> **Mục đích file này:** Cung cấp toàn bộ bối cảnh, ràng buộc khoa học, số liệu thực nghiệm thật đã chạy xong và các nút thắt/lỗi hệ thống vừa phát hiện để một session chuyên nghiên cứu AI khác đọc vào có thể **phản biện, đề xuất kiến trúc thay thế hoặc phương án nâng cấp đột phá** mà không cần đoán mò.
+> **CẬP NHẬT MỚI NHẤT (`2026-12-14` — ROUND 5 & ROUND 6 ĐÃ HOÀN TẤT 100%, ĐÃ PUSH GITHUB `ThienPhuc-2005/nhom16-phishing-q1`):**
+> - **Round 5 (13/12/2026):** Đã hoàn tất 6/6 bản vá Q1 — 5-role zero-overlap audit (`unseen_8llm_ham 10,035`, `masked_8llm 23,648`), 2 tập thi mù thực tế cuối 2026 khóa SHA-256 (`PhishPLENS 755`, `PhishVal v3 2,000`, `0` trùng SHA-256), phân loại lỗi `private_manual`, hòa giải Row vs Cluster FPR, Bootstrap `B=5,000 × 3 seeds`, và đo độ trễ đồng nhất 1 GPU `NVIDIA L4` (`batch=1`).
+> - **Round 6 (13–14/12/2026, tiêu `5.29 CU`, còn `206.03 CU`, `Active assignments: 0`):**
+>   1. **Họ LLM thứ 3 độc lập (Châu Âu — Mistral AI, 12/2025):** `mistralai/Ministral-3-8B-Instruct-2512-BF16` (NF4 4-bit, `1,888/1,945 = 97.07%` hợp lệ) — **nhanh nhất 3 họ trên L4 (`5,351 ms` `batch=1`)**, xác nhận Platt collapse `3/3` họ (`a=0.0077, ℓ*=-351.6`), và dẫn đầu Macro-F1 khi tách ngưỡng (`test 98.40%`, `PhishPLENS 87.25%` ở `G4_5pct`, `PhishVal v3 77.62%` ở `G4_5pct`, Open AUC `1.0000`).
+>   2. **Cổng Bất Đối Xứng (`Asymmetric Positive-Side Verification Gate` — khóa trên `val_c2_dev`, `sha256=c991489470383a92`):** phá vỡ hoàn toàn sàn báo nhầm nhánh đóng `>1%` trên `unseen_8llm_ham` (`10,035`) xuống **`0.68%` (Gemma-4)** và **`0.92%` (Ministral-3)** ở mức chỉ `3.19%` mở cổng (`p=0.0002`, ít compute hơn cổng đối xứng 5% tốn `4.13%`), đồng thời cắt FPR `PhishPLENS` xuống `4.76%–6.61%` và `PhishVal v3` xuống `0.30%`.
+>   3. **Sản phẩm nộp bài & bảo vệ đã xong 100%:**
+>      - Báo cáo chốt Round 6: `ROUND6_3FAMILY_ASYMMETRIC_GATE_REPORT.md` · JSON `c2_c3_final_on_c1/round6_outputs/round6_complete_verified_report.json` · kiểm định độc lập `c2_c3_final_on_c1/kiem_tra_so_lieu_Nhom16_r6.py` (PASS 100%).
+>      - **Bài báo Springer Nature LNCS (15 trang, `0` lỗi):** `paper_lncs/main.pdf`, mã nguồn `paper_lncs/main.tex` + 5 hình vector 3 họ LLM, và gói Overleaf `Nhom16_Paper1_LNCS_Overleaf.zip`.
+>      - **Notebook Colab gửi thầy (6/6 cell có output thật + 3 hình nhúng sẵn):** `Nhom16_Colab_Master_3Family_Round6.ipynb` (mở trực tiếp trên Colab qua GitHub `ThienPhuc-2005/nhom16-phishing-q1`).
+>      - **Phiếu bảo vệ 2 phút:** `SAN_SANG_BAO_VE_SANG_MAI.md`.
+> - **Việc còn lại (chỉ có 3 việc người thật làm, 0 việc tính toán/GPU nào còn thiếu):**
+>   1. Thay tên thật + email trường của 2 bạn cùng nhóm vào dòng 23 `paper_lncs/main.tex` rồi tải `Nhom16_Paper1_LNCS_Overleaf.zip` lên Overleaf.
+>   2. *(Tùy chọn cho Appendix B C5)* Tự chấm tay `c5_blind_rater_sheet_30_NO_LABELS.csv` (`0/30`).
+>   3. *(Tùy chọn nếu muốn đưa kiểm định nhãn tay vào Main Body)* Rater 2 hoàn thành `manual_audit_eval_250.csv`.
 >
-> **Ngày cập nhật:** 2026-12-12 (bổ sung **Mục 9: Kết quả Patch 1 CPU verified + Tổng kết 100%-read 6 bài báo tham khảo** tại `papers_ref/LITERATURE_SYNTHESIS_6_PAPERS_Q1.md` & Lộ trình nâng cấp Q1 Steps 4–6) | **Thư mục dự án:** `C:\dev\iot-hoc\tai-lieu-truong\02-hoc-may-cho-bao-mat`
+> *(Bên dưới là hồ sơ lịch sử Round 1–4D giữ nguyên để đối chiếu.)*
+>
+> **Ngày cập nhật lịch sử trước đó:** 2026-12-12 | **Thư mục dự án:** `C:\dev\iot-hoc\tai-lieu-truong\02-hoc-may-cho-bao-mat`
 
 ---
 
