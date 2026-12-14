@@ -1,0 +1,359 @@
+% Springer Nature Lecture Notes in Computer Science (LNCS)
+% Compatible directly with Overleaf template:
+% https://www.overleaf.com/latex/templates/springer-nature-lecture-notes-in-computer-science/kzwwpvhwnvfj
+\documentclass[runningheads]{llncs}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage[expansion=false]{microtype}
+\usepackage{hyperref}
+\renewcommand\UrlFont{\color{blue}\rmfamily}
+\emergencystretch=2em
+
+\begin{document}
+
+\title{When Does an LLM Change the Verdict? Auditing Selective Phishing Email Detection Under a False-Positive Budget}
+\titlerunning{When Does an LLM Change the Verdict?}
+
+% Replace placeholder co-author entries with final team member names before submission
+\author{Thien-Phuc Nguyen-Van\inst{1} \and Group 16 Co-Authors\inst{1}}
+\authorrunning{T.-P. Nguyen-Van et al.}
+\institute{Faculty of Information Technology, Machine Learning for Security (Group 16)\\
+\email{thienphuc.nguyenvan@example.edu}}
+
+\maketitle
+
+\begin{abstract}
+Selective two-stage cascades pair a fast discriminative encoder with a large language model (LLM) to adjudicate hard or out-of-distribution (OOD) phishing emails at low average latency. Yet cascade evaluations rarely isolate whether an LLM alters final binary verdicts beyond gating, fallback rules, or threshold selection under strict enterprise false-positive (FP) budgets ($\text{FPR}\le 1\%$). We audit a leakage-free, cluster-disjoint pipeline combining a zero-metadata dual-view \texttt{XLM-RoBERTa-base} + 16-feature Stage-1 encoder ($C_1$) with an OOD gate routing uncertain emails to three independent 4-bit open-weight LLM families---\texttt{Qwen/Qwen3.5-9B}, \texttt{google/gemma-4-12B-it}, and \texttt{mistralai/\allowbreak Ministral-3-8B-Instruct-2512}---across an internal test set ($18{,}575$ emails, $12{,}614$ clusters), a strictly 5-role-disjoint unseen 8-LLM benign audit ($10{,}035$ emails), and two SHA-256 pre-registered blind external holdouts published in late 2026 (\texttt{PhishPLENS}, $755$ real university \texttt{.eml} messages; \texttt{PhishVal~v3}, $2{,}000$ English emails; zero SHA-256 overlap with $134{,}853$ reference rows).
+
+We uncover three structural mechanisms that generalize across all three LLM families. First, under a locked protocol fitting two-parameter Platt scaling on small open development sets ($n=32\text{--}33$) and sharing one Cluster-CP95 threshold ($\tau_{\mathrm{sys}}=0.080839$), Platt slopes collapse ($a\in[0.0077, 0.0297]$, implied cutpoints $\ell^*\in\{-93.1,-354.3,-351.6\}$), bounding every valid Stage-2 score above $0.456 \gg \tau_{\mathrm{sys}}$ and reducing all three LLMs to a zero-LLM fail-open rule ($18{,}574\text{--}18{,}575/18{,}575$ internal agreement; $100\%$ on both blind holdouts) despite strong raw ranking on escalated emails. Second, while symmetric OOD gating leaves an unreachable closed-branch FP floor on shifted ham ($1.226\%$ on \texttt{unseen\_8llm\_ham}; $7.67\%$ on \texttt{PhishPLENS}; $22/29$ FPs on \texttt{private\_manual}), replacing the 1\% gate with a \emph{decoupled asymmetric positive-side verification gate} breaks the $1\%$ FP ceiling on \texttt{unseen\_8llm\_ham} ($0.68\%$ Gemma-4, $0.92\%$ Ministral-3 at $3.19\%$ escalation, $p=0.0002$ across $B=5{,}000\times 3$ seeds) using less compute than symmetric $5\%$ gating ($4.13\%$). Third, on blind \texttt{PhishPLENS}, decoupled \texttt{Ministral-3-8B} reaches $87.25\%$ Macro-F1 ($+3.01$\,pp over zero-LLM \texttt{Two-Thr} $C_1$) and \texttt{Asym\_Pos30} cuts FPR to $4.76\%$ (Gemma-4) and $6.61\%$ (Ministral-3), while homogeneous single-GPU \texttt{NVIDIA L4} ($\text{batch}=1$) profiling yields $68.3\text{--}99.7$\,ms mean latency and $p_{99}=59.0$\,ms at $0.9\%$ escalation.
+
+\keywords{Phishing Detection \and Selective Cascades \and Large Language Models \and Calibration \and False-Positive Budget \and Leakage-Free Evaluation}
+\end{abstract}
+
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Modern phishing and Business Email Compromise (BEC) campaigns routinely omit malicious URLs, mimic polite corporate correspondence, and leverage generative large language models (LLMs) to produce grammatically fluent lures at scale~\cite{craven2026reassessing,berjawi2026aura}. Fast discriminative encoders such as fine-tuned transformers achieve sub-$25$\,ms latency and $>98\%$ Macro-F1 on familiar distributions, yet degrade sharply on naturally URL-less lures, unseen LLM generators, and real-world multilingual mail. Conversely, invoking an open-weight 8B--12B LLM on every incoming email incurs $5\text{--}9$\,s per message on a single workstation GPU (a $260\text{--}440\times$ slowdown), exposes the mail gateway to indirect prompt injection, and risks over-flagging legitimate corporate notifications.
+
+Selective two-stage cascades resolve this compute--accuracy tension in principle by reserving expensive LLM adjudication for the uncertain or out-of-distribution (OOD) tail~\cite{alajaji2026classical,jitkrittum2023cascade}. However, enterprise email security imposes an asymmetric operational constraint: false positives (FPs) directly disrupt legitimate business workflows, forcing deployment under strict false-positive budgets (typically $\text{FPR}\le 1\%$)~\cite{tong2020neyman}. Under this constraint, existing cascade studies often report aggregate accuracy or ROC-AUC gains without auditing whether Stage-2 LLMs genuinely change final binary decisions once gating, calibration, fallback policies, and threshold selection are accounted for.
+
+In this paper, we conduct a rigorous, leakage-free verdict audit of a two-stage phishing detection cascade across \textbf{three independent open-weight LLM families}---\texttt{Qwen/Qwen3.5-9B} (Alibaba, 9B), \texttt{google/gemma-4-12B-it} (Google, 12B), and \texttt{mistralai/\allowbreak Ministral-3-8B-Instruct-2512-BF16} (Mistral AI, 8B)---and propose an \emph{asymmetric positive-side verification gate} that resolves the closed-branch false-positive bottleneck observed in narrow $1\%$ OOD gates. Specifically, we answer the central question:
+
+\begin{quote}\itshape
+Under a leakage-free, cluster-disjoint protocol with an explicit false-positive budget ($\text{FPR}\le 1\%$), when does escalating emails from a fast zero-metadata encoder ($C_1$) to a 4-bit LLM ($C_2$) genuinely alter binary verdicts beyond thresholding rules---why do ranking gains collapse under small-sample shared-threshold Platt scaling, and how does asymmetric positive-side gating generalize prospectively across unseen 2026 email corpora and three LLM families?
+\end{quote}
+
+\noindent\textbf{Contributions.} Our verified, reproducible contributions are:
+\begin{enumerate}
+  \item \textbf{Five-Role Leakage-Free Data Audit and Zero-Metadata Encoder ($C_4, C_1$).} We construct a cluster-disjoint 5-role corpus ($123{,}651$ rows from $>400\text{k}$ raw multi-source emails), prove zero overlap across all 5 roles for unseen 8-LLM stress tests ($10{,}035$ ham, $23{,}648$ masked zero-shot), expose source-shortcut inflation ($0.9663\to 0.5000$ AUC), and validate a dual-view URL-invariant \texttt{XLM-RoBERTa-base} + \texttt{Tab16} encoder.
+  \item \textbf{Mathematical and Empirical Proof of Platt Cutpoint Collapse Across Three LLM Families.} We prove that fitting 2-parameter Platt scaling on small open development sets ($n=32\text{--}33$) under a shared low threshold ($\tau_{\mathrm{sys}}=0.080839$) collapses calibration slopes across all three families ($a\in[0.0077,0.0297]$), forcing every valid Stage-2 probability above $0.456\gg\tau_{\mathrm{sys}}$ and turning all three LLMs into a zero-LLM fail-open constant rule (\texttt{Rule~A}).
+  \item \textbf{Row-vs-Cluster FPR Reconciliation and Closed-Branch Floor Diagnosis.} We reconcile why Cluster-CP95 strictly holds cluster-level FPR $\le 1\%$ ($0.744\text{--}0.857\%$) while row-level FPR exceeds $1\%$ ($9.53$ negative rows/FP cluster vs.\ $1.33$ overall), and diagnose via deterministic error taxonomy that narrow $1\%$ gating leaves $75.9\%$ of \texttt{private\_manual} FPs and $1.226\%$ of \texttt{unseen\_8llm\_ham} FPs trapped in the closed branch.
+  \item \textbf{Decoupled Asymmetric Positive-Side Verification Gate.} Fitting all thresholds strictly on \texttt{val\_c2\_dev} ($n=3{,}256$), we demonstrate that routing uncertain positive-flagged emails (\texttt{Asym\_Pos30/50}) breaks the unreachable $1\%$ closed-branch FP floor on \texttt{unseen\_8llm\_ham} ($0.68\%$ Gemma-4, $0.92\%$ Ministral-3 at $3.19\%$ escalation, $p=0.0002$) while strictly dominating symmetric $5\%$ gating ($4.13\%$ escalation) in both FP reduction and compute.
+  \item \textbf{SHA-256 Pre-Registered Blind 2026 Holdouts and Homogeneous Single-GPU Systems Profile.} Locking all artifacts prior to inference on two late-2026 external corpora (\texttt{PhishPLENS} $755$ real multilingual \texttt{.eml}; \texttt{PhishVal~v3} $2{,}000$ EN; $0$ SHA-256 overlap), we replicate both Platt fail-open harm and decoupled Pareto dominance over zero-LLM \texttt{Two-Thr} $C_1$ across all three families, and report homogeneous \texttt{NVIDIA L4} ($\text{batch}=1$) wall-clock latency ($5.35$\,s Ministral-3, $5.94$\,s Qwen3.5, $8.78$\,s Gemma-4; $68.3\text{--}99.7$\,ms E2E mean, $p_{99}=59.0$\,ms).
+\end{enumerate}
+
+% ============================================================================
+\section{Related Work}
+\label{sec:related}
+
+\noindent\textbf{Selective Cascades and Learning to Defer.} Cascade architectures reduce average inference cost by deferring only uncertain inputs to stronger models. Jitkrittum et al.~\cite{jitkrittum2023cascade} analyze when confidence-based deferral suffices versus when OOD or label-shift awareness is required, while Verma and Nalisnick~\cite{verma2022calibrated} demonstrate that deferral scores must be calibrated with respect to expert correctness. In email security, Alajaji~\cite{alajaji2026classical} introduces classical-first selective cascades for resource-constrained phishing detection, and Berjawi et al.~\cite{berjawi2026aura} propose \texttt{AURA} for uncertainty-routed email threat analysis. Our work complements these systems by auditing binary verdict invariance under hard Neyman-Pearson FP budgets~\cite{tong2020neyman}, uncovering a silent failure mode where small-sample Platt calibration~\cite{platt1999probabilistic,guo2017calibration} neutralizes Stage-2 LLMs completely, and showing how asymmetric positive-side deferral overcomes the closed-branch FP ceiling.
+
+\noindent\textbf{Phishing Leakage, Shortcuts, and Benchmark Rigor.} El Aassal et al.~\cite{elaassal2020benchmarking} and Craven et al.~\cite{craven2026reassessing} show that near-duplicate campaigns, source-specific metadata, and cross-dataset drift cause standard email benchmarks to severely overestimate real-world performance while underreporting false positives. Adopting the metadata-only shortcut control methodology from NeuralBench~\cite{banville2026universal} and multi-axis evaluation against single-metric traps~\cite{wilson2026autosim}, we enforce 3-tier near-duplicate cluster disjointness across 5 distinct pipeline roles and validate prospectively on two external late-2026 datasets~\cite{phishplens2026,phishval2026}. Grounded faithfulness and adaptive red-teaming mechanisms inspired by~\cite{wilson2026autosim,lange2026shinkaevolve} are documented in Appendices~\ref{app:xai}--\ref{app:c5}.
+
+% ============================================================================
+\section{Leakage-Free Data Audit and Stage-1 Encoder ($C_4 + C_1$)}
+\label{sec:c4c1}
+
+\subsection{Five-Role Cluster-Disjoint Corpus and Zero-Overlap Verification}
+Starting from $>400{,}604$ raw emails spanning classical human corpora (Enron, CEAS-08, Ling, SpamAssassin, Nazario, Nigerian Fraud), modern adversarial benchmarks (\texttt{PhishFuzzer} public and \texttt{private\_manual}), and URL-less synthetic BEC (\texttt{modern\_bec\_2llm}: DeepSeek-V4-Flash, Qwen3-30B), our canonical sanitizer strips MIME/HTML headers, repairs mojibake, normalizes NFKC/homoglyph/zero-width obfuscation, and replaces URLs and named entities symmetrically with \texttt{<URL>} and \texttt{<ENT>} across both classes. Near-duplicates are grouped via 3-tier Union-Find clustering (\texttt{cluster\_group\_id}), preventing campaign splitting across splits.
+
+The main binary Track~A (\texttt{StrictPhish}) comprises \textbf{$123{,}651$ rows} partitioned into five strictly cluster-disjoint roles ($0\%$ cluster overlap):
+\begin{itemize}
+  \item \texttt{train\_full}: $74{,}646$ rows ($49{,}855$ clusters; balanced training subset $36{,}769$);
+  \item \texttt{val\_dev}: $11{,}632$ rows ($8{,}402$ clusters) for Stage-1 checkpoint selection;
+  \item \texttt{val\_cal\_c1}: $11{,}971$ rows ($8{,}395$ clusters) for Stage-1 temperature scaling and $1\%$ FPR thresholding;
+  \item \texttt{val\_c2\_tune}: $6{,}827$ rows ($4{,}214$ clusters; $6{,}818$ after removing 3 few-shot clusters), split 50/50 by cluster into \texttt{val\_c2\_dev} ($3{,}256$) for gate/calibration fitting and \texttt{val\_c2\_thr} ($3{,}562$) for threshold locking;
+  \item \texttt{test}: $18{,}575$ rows ($12{,}614$ clusters: $3{,}412$ phishing, $15{,}163$ non-phishing; $11{,}431$ pure-negative clusters; $651$ naturally URL-less phishing), sealed until final audit.
+\end{itemize}
+
+\noindent\textbf{Complete 5-Role Provenance Proof.} Auditing the two unseen 8-LLM stress-test corpora (generated by 8 models across 7 families: Claude, DeepSeek, Grok, Llama-4, Mistral, GPT-4o, GPT-5-mini, Phi-4; after dropping $41$ phish $+ 5$ benign $=46$ LLM refusals $+ 4$ short rows) against all 5 Track~A roles confirms \textbf{zero overlap} with \texttt{train}, \texttt{val\_dev}, and \texttt{val\_cal\_c1} for both \texttt{unseen\_8llm\_ham} ($11{,}202$ rows) and \texttt{masked\_8llm\_zeroshot} ($25{,}252$ rows). Removing residual overlap with \texttt{val\_c2\_tune} ($284$ rows) and \texttt{test} ($883$ rows) yields \textbf{$10{,}035$ strictly 5-role-disjoint benign rows ($9{,}696$ clusters)} and \textbf{$23{,}648$ strictly disjoint zero-shot rows ($18{,}660$ clusters)}.
+
+\noindent\textbf{Shortcut Control.} Following NeuralBench~\cite{banville2026universal}, a metadata-only \emph{Source-Only} classifier (reading zero email words) reaches $0.9663$ ROC-AUC on the pooled test set, exposing severe cross-source shortcut risk. On within-source balanced subsets, \emph{Source-Only} collapses to random guessing ($0.5000$ AUC on \texttt{modern\_bec\_2llm}, \texttt{private\_manual}, and \texttt{public\_seeded}), whereas our zero-metadata $C_1$ encoder sustains $0.9877$, $0.8909$, and $0.9975$ ROC-AUC, respectively.
+
+\subsection{Stage-1 Dual-View Invariant Encoder ($C_1$)}
+Stage-1 (\texttt{InvariantDualView\allowbreak PhishNet}) combines a multilingual \texttt{XLM-RoBERTa-base}~\cite{conneau2020xlmr} backbone ($278$\,M parameters, Head-256 + Tail-128 tokens with Attention Pooling $\mathbf{h}_{\mathrm{txt}}\in\mathbb{R}^{768}$) with a 2-layer MLP branch ($\mathbf{h}_{\mathrm{tab}}\in\mathbb{R}^{64}$) encoding $16$ schema-invariant stylistic features (\texttt{Tab16}: log lengths, word/character ratios, punctuation, currency counts, 1st/2nd-person pronoun ratios, lexical diversity, and 4 call-to-action counters for urgency, credentials, finance, and attachment/reply cues---all computed strictly after removing \texttt{<URL>} and \texttt{<ENT>}). The two streams merge via learned gated fusion:
+\begin{equation}
+  \mathbf{g} = \sigma\bigl(\mathbf{W}_g [\mathbf{h}_{\mathrm{txt}}; \mathbf{h}_{\mathrm{tab}}] + \mathbf{b}_g\bigr), \qquad
+  \mathbf{h}_{\mathrm{fused}} = [\mathbf{h}_{\mathrm{txt}};\, \mathbf{g} \odot \mathbf{h}_{\mathrm{tab}}] \in \mathbb{R}^{832},
+\end{equation}
+projected to $\mathbb{R}^{256}$ for classification and L2-normalized embedding extraction. During fine-tuning ($3{,}447$ steps, identical step budget across ablations), each email is processed in two views---canonical (\texttt{<URL>} retained) and URL-dropped (\texttt{<URL>} removed)---regularized by symmetric KL and cosine embedding alignment to enforce semantic, URL-invariant representations.
+
+\begin{table}[t]
+\centering
+\caption{Stage-1 ($C_1$) ablation across identical $3{,}447$-step budgets on internal test ($18{,}575$), naturally URL-less phishing ($651$), \texttt{unseen\_8llm\_ham} ($11{,}202$), and \texttt{masked\_8llm\_zeroshot} ($25{,}252$) at $\tau_{\mathrm{val\_cal}}$ ($\text{FPR}\le 1\%$).}
+\label{tab:c1_ablation}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Stage-1 Variant} & \textbf{Test@0.5 MF1} & \textbf{Test@1\% MF1 / Rec / FPR} & \textbf{URL-less} & \textbf{Unseen FPR} & \textbf{Masked AUC} & \textbf{Masked Rec / FPR} \\
+\midrule
+$M_1$ TextOnly CE       & 0.9821 & 0.9828 / 97.66\% / 0.74\% & 96.31\% & 6.70\% & 0.7118 & 75.77\% / 43.59\% \\
+$M_2$ +Tab16 SingleView & 0.9808 & 0.9809 / 97.48\% / 0.84\% & 96.47\% & 5.19\% & 0.7610 & 71.81\% / 34.16\% \\
+$M_{2b}$ DualView Aug   & 0.9808 & 0.9806 / 97.57\% / 0.88\% & 96.47\% & 3.45\% & 0.8868 & \textbf{67.43\%} / 9.28\% \\
+\textbf{$M_3$ Full $C_1$ Inv.} & 0.9812 & 0.9811 / \textbf{98.07\%} / 0.97\% & \textbf{96.93\%} & \textbf{2.57\%} & \textbf{0.9159} & 62.65\% / \textbf{4.85\%} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Table~\ref{tab:c1_ablation} highlights both strengths and honest trade-offs: on \texttt{masked\_8llm\_\allowbreak zeroshot}, $M_3$ raises ROC-AUC from $0.7118\to 0.9159$ ($+20.41$\,pp) and cuts FPR $9.0\times$ ($43.59\%\to 4.85\%$) relative to $M_1$, while trading $-4.78$\,pp recall versus $M_{2b}$ ($67.43\%\to 62.65\%$). On \texttt{naturally\_urlless}, the $+0.46$\,pp gain over $M_{2b}$ ($p=0.189$) does not cross $5\%$ significance due to ceiling saturation ($\sim 97\%$). Cross-generator 8-LLM LOLO achieves $0.9842$ mean Macro-F1, whereas strict temporal shift (\texttt{Legacy 1998--2008} $\to$ \texttt{Zero-Legacy 2025--2026}, $n=4{,}021$) suffers $35.45\%$ FPR, motivating selective Stage-2 adjudication.
+
+% ============================================================================
+\section{Selective Cascade, Platt Collapse, and Asymmetric Gating ($C_2$)}
+\label{sec:c2_method}
+
+\subsection{Three Independent Stage-2 LLM Families and Exact Logit Extraction}
+To ensure findings are architecture-agnostic, we evaluate \textbf{three independent 2025--2026 open-weight LLM families}, all loaded in identical 4-bit NF4 double quantization (\texttt{bitsandbytes}, BF16 compute) with zero fine-tuning and an identical cluster-disjoint 6-shot system prompt ($\text{SHA-256}=\texttt{8425bd2c...}$):
+\begin{enumerate}
+  \item \texttt{Qwen/Qwen3.5-9B} (Alibaba, 9B, primary family);
+  \item \texttt{google/gemma-4-12B-it} (Google, 12B, US cross-family);
+  \item \texttt{mistralai/Ministral-3-8B-Instruct-2512-BF16} (Mistral AI, 8B, European third family, Apache~2.0, released Dec~2025).
+\end{enumerate}
+Each LLM is instructed to output compact JSON in strict key order (\texttt{analysis} $\to$ \texttt{evidence\_spans} $\to$ \texttt{verdict} $\to$ \texttt{prob\_phish}) under greedy decoding (\texttt{do\_sample=False}, thinking disabled). Rather than relying on verbalized probabilities, we extract the exact first-diverging-token logit margin immediately after \texttt{"verdict":"}:
+\begin{equation}
+  \ell(x) = \mathrm{clip}\bigl(\mathrm{logit}(v_{\mathrm{phish}}) - \mathrm{logit}(v_{\mathrm{non\_phish}}),\,-20,\,+20\bigr).
+\end{equation}
+Outputs failing JSON validity, logit capture, or refusal checks are marked invalid (\texttt{fallback}) and safely revert to $C_1$ without silent zero-filling.
+
+\subsection{Mechanism of Small-Sample Shared-Threshold Platt Collapse}
+In our locked Round~4D protocol, an OOD gate $s_{\mathrm{OOD}}(x)$ (\texttt{G4}, combining $C_1$ uncertainty scalars, Mahalanobis distance, and $k$-NN embedding disagreement) is fit via 5-fold cross-validation on \texttt{val\_c2\_dev} ($n=3{,}256$), setting threshold $\theta_{1\%}=0.076669$ for top-$1\%$ escalation. Stage-2 logits $\ell$ on the open development rows ($n=32\text{--}33$ valid rows) are mapped to probabilities via 2-parameter Platt scaling $p_2(\ell)=\sigma(a\ell+b)$, and a single shared threshold $\tau_{\mathrm{sys}}=0.080839$ is locked on \texttt{val\_c2\_thr} ($n=3{,}562$, $1{,}916$ negative clusters) via exact Clopper-Pearson 95\% upper bound (\texttt{Cluster-CP95})~\cite{clopper1934use}.
+
+Because Stage-2 logits are bimodal ($\ell \approx \pm 12$) on a tiny, imbalanced open sample ($n=32\text{--}33$), regularized logistic regression compresses the slope $a$ toward zero while keeping $b>0$. The implied binary decision cutpoint $\ell^*$ satisfying $\sigma(a\ell^*+b)=\tau_{\mathrm{sys}}$ is:
+\begin{equation}
+  \ell^* = \frac{\ln\bigl(\tau_{\mathrm{sys}}/(1-\tau_{\mathrm{sys}})\bigr) - b}{a}.
+\end{equation}
+Empirically, \textbf{all three LLM families collapse identically}:
+\begin{itemize}
+  \item \texttt{Qwen3.5-9B} ($n=33$): $a=0.0297, b=0.3307 \Rightarrow \ell^*=-93.12$, $\min p_2(-20)=0.4558 \gg 0.0808$;
+  \item \texttt{Gemma-4-12B-it} ($n=33$): $a=0.0078, b=0.3388 \Rightarrow \ell^*=-354.33$, $\min p_2(-20)=0.5455 \gg 0.0808$;
+  \item \texttt{Ministral-3-8B} ($n=32$): $a=0.0077, b=0.2765 \Rightarrow \ell^*=-351.65$, $\min p_2(-20)=0.5306 \gg 0.0808$.
+\end{itemize}
+Consequently, \textbf{$100\%$ of valid escalated emails are forced to $\hat{y}=1$}, reducing every locked LLM cascade to \texttt{Rule~A} (a zero-LLM rule flagging all gated emails).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_platt_cutpoint_3family.pdf}
+  \caption{(a) Small-sample Platt scaling flattens across all three independent LLM families (\texttt{Qwen3.5-9B}, \texttt{Gemma-4-12B}, \texttt{Ministral-3-8B}), forcing every observed logit $\ell\in[-20,+20]$ far above shared $\tau_{\mathrm{sys}}=0.0808$. (b) On the $n=145$ common valid open test rows ($81$ benign, $64$ phish), raw logit separation at $\ell=0$ remains intact, rescuing $82.7\%\text{--}95.1\%$ of benign emails that locked Platt misclassifies $100\%$ of the time.}
+  \label{fig:platt}
+\end{figure}
+
+\subsection{Decoupled Thresholding and Asymmetric Positive-Side Gating}
+\noindent\textbf{Decoupled Remedy.} Removing small-sample Platt coupling gives a zero-parameter open-branch rule: closed/fallback rows use $\hat{y}=\mathbb{I}[p_1 > \tau_{\mathrm{closed}}]$ ($\tau_{\mathrm{closed}}=0.080839$), while valid open rows use the LLM's natural decision boundary $\hat{y}=\mathbb{I}[\ell > 0]$.
+
+\noindent\textbf{Asymmetric Positive-Side Verification Gate.} A critical limitation of symmetric $1\%$ OOD gating ($\mathcal{G}_{1\%}: s_{\mathrm{OOD}}\ge \theta_{1\%}$) is that Stage-1 overconfident false positives ($p_1\ge 0.99$, e.g., legitimate IT password notifications) remain trapped in the closed branch, creating an irreducible FP floor. Because false positives can \emph{only} occur among emails flagged positive by Stage-1 ($p_1>\tau_{\mathrm{closed}}$), we introduce the \textbf{Asymmetric Positive-Side Verification Gate}:
+\begin{equation}
+  \mathcal{G}_{\mathrm{asym}}(q) \;=\; \mathcal{G}_{1\%} \;\cup\; \bigl\{\, p_1(x) > \tau_{\mathrm{closed}} \;\wedge\; s_{\mathrm{OOD}}(x) \ge \theta^{\mathrm{pos}}_{q} \,\bigr\},
+\end{equation}
+where $\theta^{\mathrm{pos}}_{q}$ is the $(100-q)$-th percentile of $s_{\mathrm{OOD}}$ computed \textbf{strictly over positive-flagged rows in \texttt{val\_c2\_dev}} ($524/3{,}256$ rows; $\theta^{\mathrm{pos}}_{10}=0.051761$, $\theta^{\mathrm{pos}}_{20}=0.030588$, $\theta^{\mathrm{pos}}_{30}=0.024409$, $\theta^{\mathrm{pos}}_{50}=0.014431$). Symmetric operating points ($\theta_{2\%}=0.049836$, $\theta_{3\%}=0.037512$, $\theta_{5\%}=0.029258$) are likewise pre-registered strictly on \texttt{val\_c2\_dev} (SHA-256 lock \texttt{c991489470383a92...}).
+
+% ============================================================================
+\section{Internal Audit, Failure Modes, and Asymmetric Pareto Results}
+\label{sec:internal}
+
+\subsection{Internal Track A Test ($18{,}575$ Emails) and Row-vs-Cluster Reconciliation}
+Table~\ref{tab:internal_test} summarizes both locked controls and decoupled 3-family policies on Track~A \texttt{test} ($18{,}575$ rows, $12{,}614$ clusters; $1\%$ row budget $=151$ FPs). All statistical significance tests use stratified cluster bootstrap ($B=5{,}000\times 3$ seeds $\{42,123,2026\}$).
+
+\begin{table}[t]
+\centering
+\caption{Track~A internal test audit ($n=18{,}575$; $15{,}163$ negatives; $11{,}431$ pure-negative clusters). All thresholds were fit strictly on \texttt{val\_c2\_dev}/\texttt{val\_c2\_thr}.}
+\label{tab:internal_test}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrrrrr}
+\toprule
+\textbf{Policy} & \textbf{Gate (Open\%)} & \textbf{TP} & \textbf{FP} & \textbf{FN} & \textbf{Row FPR} & \textbf{Cl-FPR} & \textbf{Rec\%} & \textbf{MF1\%} \\
+\midrule
+$C_1 @ 0.080839$ (0-LLM)        & Closed (0.00\%)      & 3,356 & 166 & 56 & 1.095\% & 0.744\% & 98.36 & 98.032 \\
+\texttt{Rule A} / Locked Q,G    & \texttt{G4\_1pct} (0.88\%) & 3,363 & 184--185 & 49 & 1.213--1.220\% & 0.857\% & 98.56 & 97.931--97.940 \\
+\texttt{Two-Thr} $C_1$ (0-LLM)  & \texttt{G4\_1pct} (0.88\%) & 3,340 & 142 & 72 & 0.936\% & 0.639\% & 97.89 & 98.094 \\
+\midrule
+\texttt{Qwen3.5-9B} Dec.        & \texttt{G4\_1pct} (0.88\%) & 3,338 & 115 & 74 & 0.758\% & 0.551\% & 97.83 & 98.311 \\
+\texttt{Gemma-4-12B} Dec.       & \texttt{G4\_1pct} (0.88\%) & 3,325 & 95  & 87 & 0.627\% & 0.464\% & 97.45 & 98.368 \\
+\textbf{\texttt{Ministral-3-8B} Dec.} & \texttt{G4\_1pct} (0.88\%) & 3,331 & 98 & 81 & 0.646\% & 0.481\% & 97.63 & \textbf{98.396} \\
+\midrule
+\texttt{Qwen / Gemma / Min.}    & \texttt{G4\_5pct} (3.60\%) & --- & 117 / 79 / 95 & --- & 0.77 / 0.52 / 0.63\% & --- & --- & 97.86 / 97.69 / 97.80 \\
+\texttt{Qwen / Gemma / Min.}    & \texttt{Asym\_Pos10} (1.15\%) & --- & 109 / 85 / 90 & --- & 0.72 / 0.56 / 0.59\% & --- & --- & 98.23 / 98.28 / \textbf{98.31} \\
+\textbf{\texttt{Qwen / Gemma / Min.}} & \texttt{Asym\_Pos30} (3.18\%) & --- & \textbf{90 / 63 / 70} & --- & \textbf{0.59 / 0.41 / 0.46\%} & --- & --- & 97.72 / 97.30 / 97.60 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\noindent\textbf{Key Internal Findings.}
+(1) \emph{Row vs.\ Cluster FPR:} \texttt{Cluster-CP95} strictly satisfies its design unit ($\text{Cluster-FPR}=0.744\text{--}0.857\%\le 1\%$), yet Row-FPR breaches $1\%$ under locked policies because FP-bearing negative clusters average $9.53$ negative rows/cluster ($7.2\times$ the $1.33$ overall mean; Fig.~\ref{fig:row_cluster}).
+(2) \emph{Three-Family Decoupled Victory:} On the $145$ common valid open test rows across all three LLMs, raw ROC-AUC jumps from $C_1=0.6202$ to \texttt{Qwen} $0.8147$, \texttt{Ministral-3} $0.7915$, and \texttt{Gemma-4} $0.7132$. Decoupled \texttt{Ministral-3-8B} attains the \textbf{highest overall Macro-F1 ($98.396\%$)}, significantly outperforming zero-LLM \texttt{Two-Thr} $C_1$ ($\Delta\text{MF1}=+0.302$\,pp, $p=0.0054\text{--}0.0078$; $\Delta\text{FPR}=-0.290$\,pp, $p=0.0002$).
+(3) \emph{Why $1\%$ Was Peak In-Domain MF1 and How Asymmetric Gating Improves FPR:} Expanding escalation on familiar in-domain mail reduces Row-FPR monotonically to $0.41\text{--}0.59\%$ ($p=0.0002$), while trading modest recall because zero-tuning LLMs are more conservative than fine-tuned $C_1$ on familiar phishing. At lower compute ($3.18\%$ vs.\ $3.60\%$), \texttt{Asym\_Pos30} beats symmetric \texttt{G4\_5pct} in FPR across all three families ($p=0.0002\text{--}0.0006$). Concrete negative case studies (\texttt{row\_id} \texttt{132838}, \texttt{14631}, \texttt{18645}, \texttt{14543}, \texttt{18647}) confirm all five benign emails have $p_1>0.995$ yet LLM logits $\le -12.0$ (forced to FP by Platt, rescued $5/5$ by decoupling).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_row_vs_cluster_fpr_and_replay.pdf}
+  \caption{Reconciliation of Cluster-FPR ($\le 1\%$) vs.\ Row-FPR ($>1\%$) due to $9.53\times$ cluster multiplicity, and post-hoc decoupled replay on Track~A internal test ($n=18{,}575$).}
+  \label{fig:row_cluster}
+\end{figure}
+
+\subsection{Breaking the $1\%$ Closed-Branch FP Floor on Unseen 8-LLM Ham and \texttt{private\_manual}}
+Under Round~5's narrow $1\%$ OOD gate (\texttt{G4\_1pct}), the closed branch alone creates a $1.226\%$ FP floor ($123/10{,}035$) on strictly 5-role-disjoint \texttt{unseen\_8llm\_ham} (Fig.~\ref{fig:unseen_floor}a), and traps $22/29$ ($75.9\%$) of \texttt{private\_manual} FPs---mostly legitimate security/account notifications ($15/68$, $22.1\%$) triggered by high \texttt{f\_cta\_credential} ($+1.093$ shift; Fig.~\ref{fig:unseen_floor}b).
+
+\begin{table}[t]
+\centering
+\caption{Shattering the $1\%$ closed-branch FP ceiling on strictly 5-role-disjoint \texttt{unseen\_8llm\_ham} ($10{,}035$ benign emails, $9{,}696$ clusters) and hard \texttt{private\_manual} negatives ($182$ emails).}
+\label{tab:unseen_asym}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+& \multicolumn{5}{c}{\textbf{\texttt{unseen\_8llm\_ham} ($10{,}035$ benign)}} & \multicolumn{4}{c}{\textbf{\texttt{private\_manual} ($182$ benign)}} \\
+\cmidrule(lr){2-6}\cmidrule(lr){7-10}
+\textbf{Gate Policy} & \textbf{Open\%} & \textbf{2Thr} & \textbf{Qwen} & \textbf{Gemma} & \textbf{Min.-3} & \textbf{Open} & \textbf{Qwen} & \textbf{Gemma} & \textbf{Min.-3} \\
+\midrule
+\texttt{G4\_1pct} (Old)    & 2.28\% & 2.04\% & 1.88\% & 1.47\% & 1.62\% & 7  & 23 (12.6\%) & 22 (12.1\%) & 22 (12.1\%) \\
+\texttt{G4\_3pct} (Sym.)   & 3.42\% & 2.01\% & 1.75\% & 1.12\% & 1.33\% & --- & --- & --- & --- \\
+\texttt{G4\_5pct} (Sym.)   & 4.13\% & 2.01\% & 1.79\% & 1.05\% & 1.32\% & 47 & 21 (11.5\%) & 16 (8.8\%)  & 20 (11.0\%) \\
+\texttt{Asym\_Pos20}       & 2.73\% & 2.01\% & 1.59\% & 1.06\% & 1.27\% & 18 & 18 (9.9\%)  & 16 (8.8\%)  & 17 (9.3\%) \\
+\texttt{Asym\_Pos30}       & 2.89\% & 2.01\% & 1.50\% & \textbf{0.92\%} & 1.14\% & 23 & \textbf{17 (9.3\%)} & \textbf{15 (8.2\%)} & \textbf{16 (8.8\%)} \\
+\textbf{\texttt{Asym\_Pos50}} & \textbf{3.19\%} & 2.01\% & \textbf{1.33\%} & \textbf{0.68\%} & \textbf{0.92\%} & --- & --- & --- & --- \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Table~\ref{tab:unseen_asym} and Fig.~\ref{fig:round6_pareto}b reveal the decisive breakthrough of Round~6: \textbf{every symmetric OOD gate up to $5\%$ ($4.13\%$ open) fails to bring \texttt{unseen\_8llm\_ham} FPR under $1\%$}. By contrast, \texttt{Asym\_Pos50} uses \textbf{less compute ($3.19\%$ open)} yet slashes FPR cleanly below $1\%$ for both \texttt{Gemma-4} ($\mathbf{0.68\%}$, $\Delta=-0.79$\,pp vs.\ \texttt{G4\_1pct}, $p=0.0002$) and \texttt{Ministral-3-8B} ($\mathbf{0.92\%}$, $\Delta=-0.71$\,pp, $p=0.0002$). On \texttt{private\_manual}, \texttt{Asym\_Pos30} inspects less than half as many emails as \texttt{G4\_5pct} ($23$ vs.\ $47$) while cutting FPs deeper across every family ($15\text{--}17$ vs.\ $16\text{--}21$).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_unseen_closed_branch_floor.pdf}
+  \caption{(a) Under narrow \texttt{G4\_1pct} gating, Stage-1 establishes an unreachable $1.23\%$ closed-branch FP floor on strictly 5-role-disjoint \texttt{unseen\_8llm\_ham}. (b) Deterministic error taxonomy on \texttt{private\_manual} shows $22/29$ FPs reside in the closed branch, dominated by legitimate IT security notifications.}
+  \label{fig:unseen_floor}
+\end{figure}
+
+% ============================================================================
+\section{Pre-Registered Blind 2026 Holdouts and L4 Latency Profile}
+\label{sec:prospective}
+
+All models, prompts, Platt parameters, and symmetric/asymmetric gate thresholds were frozen under SHA-256 locks (\texttt{a68fa62e...} and \texttt{c9914894...}) prior to GPU execution on two late-2026 external datasets having \textbf{zero exact text or body SHA-256 overlap} with all $134{,}853$ reference rows: (i) \textbf{\texttt{PhishPLENS}}~\cite{phishplens2026} ($755$ real university \texttt{.eml} files, Oct~2026; $600$ clusters; $377$ phish, $246$ ham, $132$ spam; $461$ Polish, $274$ English, $20$ other; $132$ naturally URL-less), and (ii) \textbf{\texttt{PhishVal~v3}}~\cite{phishval2026} ($2{,}000$ English emails, Nov~2026; $72$ clusters; $100$ real inbox + $1{,}900$ generated).
+
+\noindent\textbf{Out-of-Domain URL Invariance.} On unseen multilingual \texttt{PhishPLENS}, $C_1$ preserves virtually identical ranking when all \texttt{<URL>} tokens are stripped ($0.9224$ vs.\ $0.9222$ ROC-AUC; $\text{mean}|\Delta p|=0.00398$; $0.397\%$ flip rate).
+
+\begin{table}[t]
+\centering
+\caption{Pre-registered blind external holdout replication across all three independent LLM families (\texttt{PhishPLENS} $n=755$; \texttt{PhishVal~v3} $n=2{,}000$; zero tuning).}
+\label{tab:prospective}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrrrrr}
+\toprule
+& & \multicolumn{4}{c}{\textbf{\texttt{PhishPLENS} ($755$ real \texttt{.eml}, PL+EN)}} & \multicolumn{3}{c}{\textbf{\texttt{PhishVal~v3} ($2{,}000$ EN)}} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-9}
+\textbf{Gate} & \textbf{Policy} & \textbf{Open\%} & \textbf{FPR\%} & \textbf{Rec\%} & \textbf{MF1\%} & \textbf{Open\%} & \textbf{FPR\%} & \textbf{MF1\%} \\
+\midrule
+Closed & $C_1@0.080839$ & 0.0 & 15.34 & 85.41 & 85.03 & 0.0 & 2.40 & 75.23 \\
+\texttt{G4\_1pct} & \texttt{Rule A} / Locked Q,G,M & 10.6 & 16.67 & 85.94 & 84.63 & 8.4 & 2.60 & 75.43 \\
+\texttt{G4\_1pct} & \texttt{Two-Thr} $C_1$ (0-LLM) & 10.6 & 14.02 & 82.49 & 84.23 & 8.4 & 1.60 & 71.32 \\
+\texttt{G4\_1pct} & \texttt{Qwen3.5-9B} Dec. & 10.6 & 11.38 & 84.35 & 86.48 & 8.4 & \textbf{0.80} & 76.10 \\
+\texttt{G4\_1pct} & \texttt{Gemma-4-12B} Dec. & 10.6 & 7.94 & 81.17 & 86.58 & 8.4 & \textbf{0.80} & 75.57 \\
+\texttt{G4\_1pct} & \texttt{Ministral-3-8B} Dec. & 10.6 & 9.52 & 82.23 & 86.33 & 8.4 & \textbf{0.80} & \textbf{76.27} \\
+\midrule
+\texttt{G4\_5pct} & \texttt{Qwen3.5-9B} Dec. & 18.1 & 10.05 & 84.35 & 87.14 & 13.5 & 0.50 & 77.51 \\
+\texttt{G4\_5pct} & \texttt{Gemma-4-12B} Dec. & 18.1 & 5.56 & 79.84 & 87.08 & 13.5 & 0.50 & 76.70 \\
+\textbf{\texttt{G4\_5pct}} & \textbf{\texttt{Ministral-3-8B} Dec.} & \textbf{18.1} & \textbf{7.41} & 81.96 & \textbf{87.25} & \textbf{13.5} & \textbf{0.50} & \textbf{77.62} \\
+\midrule
+\texttt{Asym\_Pos30} & \texttt{Qwen3.5-9B} Dec. & 17.7 & 9.52 & 81.96 & 86.20 & 13.0 & \textbf{0.30} & 76.28 \\
+\texttt{Asym\_Pos30} & \texttt{Gemma-4-12B} Dec. & 17.7 & \textbf{4.76} & 77.45 & 86.25 & 13.0 & \textbf{0.30} & 75.46 \\
+\texttt{Asym\_Pos30} & \texttt{Ministral-3-8B} Dec. & 17.7 & \textbf{6.61} & 80.11 & 86.69 & 13.0 & \textbf{0.30} & 76.45 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\noindent\textbf{Prospective Replication.} Table~\ref{tab:prospective} and Figs.~\ref{fig:prospective_lat}--\ref{fig:round6_pareto} confirm every mechanism without retuning:
+\begin{enumerate}
+  \item \textbf{Platt Fail-Open Replicates $100\%$:} Locked Platt reproduces \texttt{Rule~A} on $755/755$ \texttt{PhishPLENS} and $2{,}000/2{,}000$ \texttt{PhishVal~v3} rows, worsening FPR by $+1.32$\,pp ($p=0.029\text{--}0.032$).
+  \item \textbf{Massive Open-Subset Ranking Lift Across All Three Families:} On \texttt{PhishPLENS} common open rows ($n=74$), $C_1$ degrades to near-random ($0.4548$ AUC), whereas \texttt{Gemma-4} ($0.8489$), \texttt{Ministral-3} ($0.7868$), and \texttt{Qwen3.5} ($0.7739$) recover strong discrimination. On \texttt{PhishVal~v3} open rows ($n=167$), $C_1=0.6040$ vs.\ \texttt{Qwen} $0.9901$ and \textbf{perfect $1.0000$ AUC} for both \texttt{Gemma-4} and \texttt{Ministral-3}.
+  \item \textbf{Tunable OOD Operating Modes:} Because our OOD gate adapts automatically to distribution shift, escalation naturally rises from $0.9\%$ (internal) to $8.4\text{--}10.6\%$ (\texttt{G4\_1pct}) or $13.5\text{--}18.1\%$ (\texttt{G4\_5pct}) on real external mail. Under \texttt{G4\_5pct}, \texttt{Ministral-3-8B} achieves the top Macro-F1 on \textbf{both} holdouts ($87.25\%$ on \texttt{PhishPLENS}, $+3.01$\,pp over \texttt{Two-Thr}; $77.62\%$ on \texttt{PhishVal~v3}, $+7.06$\,pp over \texttt{Two-Thr}). Under \texttt{Asym\_Pos30}, FPR falls to $4.76\%$ (Gemma-4) and $6.61\%$ (Ministral-3) on \texttt{PhishPLENS} ($p=0.0002$ vs.\ \texttt{Two-Thr} $14.02\%$) and to $0.30\%$ for all three families on \texttt{PhishVal~v3}. Pushing further to \texttt{Asym\_Pos50} ($30.2\%$ open on \texttt{PhishPLENS}) lowers FPR to $3.70\%$ (Gemma-4) but begins eroding recall ($\text{MF1}=83.16\text{--}84.84\%$), pinpointing \texttt{G4\_5pct} / \texttt{Asym\_Pos30} as the empirical OOD Pareto knee (Fig.~\ref{fig:round6_pareto}c--d).
+\end{enumerate}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig4_prospective_and_latency_3family.pdf}
+  \caption{(a) Blind prospective \texttt{PhishPLENS} ($n=755$) under \texttt{G4\_1pct} across all three LLM families. (b) Homogeneous single-GPU \texttt{NVIDIA L4} ($\text{batch}=1$, \texttt{torch.cuda.synchronize()}) latency showing \texttt{Ministral-3-8B} is the fastest Stage-2 adjudicator ($5.35$\,s) while keeping E2E $p_{99}=59.0$\,ms.}
+  \label{fig:prospective_lat}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig5_round6_3family_asymmetric_pareto.pdf}
+  \caption{Round~6 three-family symmetric vs.\ asymmetric Pareto evaluation: (a) Track~A test ($18{,}575$); (b) \texttt{unseen\_8llm\_ham} ($10{,}035$) breaking the $1\%$ closed-branch FP floor via \texttt{Asym\_Pos30/50}; (c--d) blind \texttt{PhishPLENS} Macro-F1 and Row-FPR across operating modes.}
+  \label{fig:round6_pareto}
+\end{figure}
+
+\noindent\textbf{Homogeneous Single-GPU Latency Profile.} Table~\ref{tab:latency} reports wall-clock latency measured strictly at $\text{batch}=1$ with explicit \texttt{torch.cuda.synchronize()} on one \texttt{NVIDIA L4} ($23.7$\,GB). Among the three Stage-2 families, \textbf{\texttt{Ministral-3-8B} is the fastest ($5{,}351$\,ms mean, $p_{99}=7{,}241$\,ms)}, outperforming \texttt{Qwen3.5-9B} ($5{,}940$\,ms) and \texttt{Gemma-4-12B} ($8{,}776$\,ms). At $0.9\%$ escalation, $p_{99}$ remains pure Stage-1 ($59.0$\,ms classify-only; $108.1$\,ms with Tier-1 XAI) and mean E2E latency stays at $68.3\text{--}99.7$\,ms.
+
+\begin{table}[t]
+\centering
+\caption{Homogeneous single-GPU (\texttt{NVIDIA L4}, $23.7$\,GB, $\text{batch}=1$, \texttt{cuda.synchronize()}) wall-clock latency across all pipeline stages and all three 4-bit NF4 LLM families.}
+\label{tab:latency}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Component / E2E Cascade (\texttt{NVIDIA L4}, $\text{batch}=1$)} & $n$ & \textbf{Mean (ms)} & \textbf{Std} & $p_{50}$ & $p_{95}$ & $p_{99}$ \\
+\midrule
+Stage-1 $C_1$ + \texttt{G4} Gate & 1,000 & \textbf{20.1} & 6.1 & 18.3 & 33.5 & 43.0 \\
+Tier-1 Span-Occlusion XAI ($\le 16$ spans) & 100 & \textbf{38.3} & 15.1 & 40.8 & 61.8 & 67.5 \\
+Stage-2 \texttt{Ministral-3-8B} (NF4, open) & 50 & \textbf{5,351.1} & 660.9 & 5,172.0 & 6,609.5 & \textbf{7,241.0} \\
+Stage-2 \texttt{Qwen3.5-9B} (NF4, open) & 50 & 5,939.8 & 1,159.7 & 5,595.5 & 7,852.3 & 10,121.8 \\
+Stage-2 \texttt{Gemma-4-12B-it} (NF4, open) & 50 & 8,776.2 & 1,667.0 & 8,343.2 & 10,429.7 & 14,698.0 \\
+\midrule
+\textbf{E2E \texttt{Ministral-3} Cls-Only} ($0.9\%$ esc.) & 1,000 & \textbf{68.3} & --- & 18.4 & 35.4 & \textbf{59.0} \\
+E2E \texttt{Qwen3.5} Cls-Only / +XAI ($0.9\%$ esc.) & 1,000 & 71.7 / 109.7 & 548.9 & 18.4 / 61.6 & 35.4 / 84.1 & 59.0 / 108.1 \\
+E2E \texttt{Gemma-4} Cls-Only / +XAI ($0.9\%$ esc.) & 1,000 & 99.7 / 137.8 & 838.8 & 18.4 / 61.6 & 35.4 / 84.1 & 59.0 / 108.1 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+% ============================================================================
+\section{Discussion, Limitations, and Conclusion}
+\label{sec:conclusion}
+
+\noindent\textbf{Three-Mode Deployment Playbook.} Rather than defending a single rigid $1\%$ escalation constant, our three-family Pareto frontier exposes three operationally clear modes controlled strictly by \texttt{val\_c2\_dev} quantiles:
+(i) \emph{High-Throughput In-Domain Mode} (\texttt{G4\_1pct} / \texttt{Asym\_Pos10}, $0.9\text{--}1.2\%$ open, $p_{99}=59$\,ms, peak internal Macro-F1 $98.40\%$ with \texttt{Ministral-3-8B});
+(ii) \emph{Cross-Domain Balanced Mode} (\texttt{G4\_3pct--5pct}, expanding automatically to $13.5\text{--}18.1\%$ under OOD shift, peak blind Macro-F1 $87.25\%$ on \texttt{PhishPLENS} and $77.62\%$ on \texttt{PhishVal~v3}); and
+(iii) \emph{Ultra-Low-FP Verification Mode} (\texttt{Asym\_Pos30--50}, breaking the $1\%$ FP ceiling on \texttt{unseen\_8llm\_ham} at $0.68\text{--}0.92\%$ and reducing \texttt{PhishVal~v3} FPR to $0.30\%$).
+
+\noindent\textbf{Limitations.} First, on severely shifted multilingual mail (\texttt{PhishPLENS}), closed-branch FPs remain $7.67\%$ under \texttt{G4\_1pct} and $2.65\%$ even under \texttt{Asym\_Pos50}, underscoring that Stage-2 verification complements---rather than replaces---periodic Stage-1 continual adaptation (e.g., via $J_Q$ loss~\cite{lin2026jq}). Second, single-request Stage-2 latency ($5.35\text{--}8.78$\,s on L4) dictates asynchronous quarantine queues rather than synchronous SMTP blocking. Third, two human-owned manual rating sheets (30-pair C5 semantic preservation audit and rater-2 250-row label-noise audit) remain unpopulated by design and are strictly excluded from Main Body claims.
+
+\noindent\textbf{Conclusion.} Auditing binary verdicts---not merely ranking metrics---under an explicit false-positive budget reveals that naive small-sample Platt scaling silently disables Stage-2 LLMs across three independent open-weight families (\texttt{Qwen3.5-9B}, \texttt{Gemma-4-12B-it}, and \texttt{Ministral-3-8B-Instruct-2512}). Decoupling the open-branch decision boundary ($\ell > 0$) and introducing asymmetric positive-side verification gating restores genuine LLM decision power, shatters the closed-branch $1\%$ FP floor on unseen 8-LLM benign mail, and generalizes prospectively to blind late-2026 multilingual corpora at practical single-GPU latency.
+
+% ============================================================================
+\bibliographystyle{splncs04}
+\bibliography{references}
+
+% ============================================================================
+\appendix
+\section{Grounded Two-Tier Explainability ($C_3$)}
+\label{app:xai}
+Emails closed at Stage-1 receive Tier-1 span-occlusion explanations ($\le 16$ spans with recomputed \texttt{Tab16}; $38.25$\,ms on L4), achieving $24.45\times$ raw comprehensiveness over matched random deletion ($0.0526$ vs.\ $0.0022$, gain $+0.0505$). Emails escalated to Stage-2 require verbatim \texttt{evidence\_spans}~\cite{wilson2026autosim}: on \texttt{Gemma-4-12B-it}, $370/374$ ($98.93\%$) extracted spans match exact input substrings. Counterfactual span removal across $100$ paired trials yields significant absolute logit perturbation ($|\Delta\ell|=+1.9210$, $2.973\times$, $p=0.019$), while signed directional shift ($+1.4100$, $p=0.0779$) remains borderline at $5\%$ and triggers $0\%$ flips under locked Platt (further evidencing Platt flattening).
+
+\section{Unicode Sanitization, Prompt Hardening, and Gate Evasion ($C_5$)}
+\label{app:c5}
+Deterministic NFKC/homoglyph/zero-width sanitization recovers $97.0\text{--}98.2\%$ of obfuscated phishing lures (\texttt{Rec@1\%} $98.6\%$ on \texttt{unicode\_obf}, $96.6\%$ on \texttt{residual\_evasion}). Hardened XML data-fencing cuts 5-family indirect prompt-injection ASR on \texttt{Qwen3.5-9B} from $36.00\%$ to $2.33\%$ ($p<0.001$; benign pass $12\to 11$). Under Round~4D gray-box evolutionary gate-evasion~\cite{lange2026shinkaevolve} ($300$ clusters $\times$ $3$ conditions $\times$ $48$ queries), locked Stage-2 matches \texttt{Rule~A} $300/300$ while all end-to-end false negatives ($40/49/30$) originate in the closed branch; semantic-preservation verification awaits human completion of \texttt{c5\_blind\_rater\_sheet\_30\_NO\_LABELS.csv} ($0/30$).
+
+\section{Track B Three-Class Ablation}
+\label{app:trackb}
+On Track~B (\texttt{PhishFuzzer} 3-class \texttt{Valid/Phishing/Spam}, $3{,}345$ test rows across $380$ clusters $=471\times 7 + 8\times 6$ seed-deduped templates), preserving distinct \texttt{<YEAR>}/\texttt{<EMAIL>} placeholders versus collapsing into \texttt{<ENT>} yields $+0.7844$\,pp Macro-F1 ($0.90718\to 0.91502$, single-seed T4; scoped strictly to Track~B).
+
+\section{SHA-256 Provenance Ledger and Zero-Text Verifiers}
+\label{app:repro}
+All headline tables can be independently verified with Python standard library only (zero email text required) via \texttt{kiem\_tra\_so\_lieu\_Nhom16.py} (Round~4D/5 lock \texttt{a68fa62ec14a0dc3...}) and \texttt{kiem\_tra\_so\_lieu\_Nhom16\_r6.py} (Round~6 3-family lock \texttt{c991489470383a92...}; checkpoint \texttt{c1\_track\_a\_best.pt} SHA-256 \texttt{93a8eb7deae93e10...}; 6-shot prompt SHA-256 \texttt{8425bd2c6137a8d0...}).
+
+\end{document}

@@ -1,0 +1,17 @@
+{
+  "schema_version": "round6_colab_summary_v1",
+  "gpu_name": "NVIDIA L4",
+  "vram_gb": 23.66,
+  "prompt_sha256": "8425bd2c6137a8d04e70111881905c7647682f8a94408036458780052371d2dc",
+  "models": {
+    "gemma4_12b_delta": {
+      "model_id": "google/gemma-4-12B-it",
+      "rows": 1247,
+      "valid": 1247,
+      "valid_rate": 100.0,
+      "out_file": "gemma4_12b_r6_delta_preds.parquet",
+      "latency_b1": null
+    }
+  },
+  "elapsed_sec": 2727.8
+}

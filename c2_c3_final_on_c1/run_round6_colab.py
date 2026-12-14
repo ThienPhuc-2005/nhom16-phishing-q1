@@ -413,15 +413,21 @@ def main():
         "models": {},
     }
 
-    summary["models"]["ministral3_8b"] = run_queue(
-        MINISTRAL_MODEL_ID, df_m, OUT_DIR / "ministral3_8b_r6_preds.parquet", bs=bs_m, desc="MINISTRAL3_8B", lat50_df=lat50
-    )
-    summary["models"]["qwen35_9b_delta"] = run_queue(
-        QWEN_MODEL_ID, df_q, OUT_DIR / "qwen35_9b_r6_delta_preds.parquet", bs=bs_q, desc="QWEN35_9B_DELTA"
-    )
-    summary["models"]["gemma4_12b_delta"] = run_queue(
-        GEMMA_MODEL_ID, df_g, OUT_DIR / "gemma4_12b_r6_delta_preds.parquet", bs=bs_g, desc="GEMMA4_12B_DELTA"
-    )
+    skip = {s.strip().lower() for s in os.environ.get("R6_SKIP_MODELS", "").split(",") if s.strip()}
+    print(f"[R6-WORKER] skip_models={sorted(skip)}", flush=True)
+
+    if "ministral" not in skip:
+        summary["models"]["ministral3_8b"] = run_queue(
+            MINISTRAL_MODEL_ID, df_m, OUT_DIR / "ministral3_8b_r6_preds.parquet", bs=bs_m, desc="MINISTRAL3_8B", lat50_df=lat50
+        )
+    if "qwen" not in skip:
+        summary["models"]["qwen35_9b_delta"] = run_queue(
+            QWEN_MODEL_ID, df_q, OUT_DIR / "qwen35_9b_r6_delta_preds.parquet", bs=bs_q, desc="QWEN35_9B_DELTA"
+        )
+    if "gemma" not in skip:
+        summary["models"]["gemma4_12b_delta"] = run_queue(
+            GEMMA_MODEL_ID, df_g, OUT_DIR / "gemma4_12b_r6_delta_preds.parquet", bs=bs_g, desc="GEMMA4_12B_DELTA"
+        )
 
     summary["elapsed_sec"] = round(time.time() - T_START, 1)
     (OUT_DIR / "round6_colab_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")

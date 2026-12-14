@@ -172,6 +172,7 @@ def main():
         "    env = os.environ.copy()\n"
         "    env['R6_IN_DIR'] = str(in_dir)\n"
         "    env['R6_OUT_DIR'] = str(out_dir)\n"
+        f"    env['R6_SKIP_MODELS'] = {os.environ.get('R6_SKIP_MODELS', '')!r}\n"
         "    env['PYTHONUNBUFFERED'] = '1'\n"
         "    log_p = out_dir / 'r6_colab_run.log'\n"
         "    with log_p.open('w', encoding='utf-8') as lf:\n"
